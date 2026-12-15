@@ -1,0 +1,100 @@
+export const DEFAULT_TEMPLATE = `[align=center][url={{project_url}}][img]{{banner}}[/img][/url][/align]
+[b]{{project}}[/b] — {ролевая|ролевой проект|игра} в жанре [i]{{genre}}[/i].
+{Мы ищем|Нам нужны|Ждём} {{need}} персонажей, {есть|в наличии|открыты} {квесты|сюжетные линии|эпизоды} и {дружная команда|активные игроки|уютная атмосфера}.
+{Взаимопиар|Партнёрство|Обмен баннерами} {обязателен|приветствуется} — {пишите|стучитесь|заходите} {в ЛС|в гостевую}!
+[url={{project_url}}]{Заходи к нам|Присоединяйся|Смотри подробности}[/url]`;
+
+export const DEFAULT_REPLY = `{{our_ad}}
+
+[b]Ваша реклама у нас:[/b] [url={{partner_ad_link}}]{{partner_ad_link}}[/url]`;
+
+export const DEFAULT_CONFIG = {
+  settings: {
+    timezone: 'Europe/Moscow',
+    activeHours: [10, 23],
+    maxPerDay: 30,
+    maxPerForum: 3,
+    maxPerThread: 1,
+    delayForumMin: 120,      // сек, пауза между постами на одном форуме
+    delayForumMax: 300,
+    skipIfLastOwn: true,
+    lastOwnRecheckMin: 60,
+    floodPauseMin: 30,
+    failurePauseHours: 12,
+    closedPauseHours: 168,
+    maxConsecutiveFailures: 3,
+    captchaMode: 'wait',     // wait - ждать, пока вы решите капчу; skip - пропустить форум
+    captchaWaitSec: 240,
+    navTimeoutSec: 45,
+    notify: true,
+    ourPauseMin: 20,         // сек, пауза между публикациями на НАШЕМ форуме (растёт при флуд-контроле)
+    ourPauseMax: 180,
+    prefetch: 2,             // сколько партнёров готовить заранее, пока идёт пауза
+    adCacheHours: 24,        // сколько помнить код рекламы партнёра (0 - читать каждый раз)
+    maxExchangesPerDay: 6,   // сколько обменов (партнёров) делать в сутки
+    prLoginText: 'pr[\\s._-]*вход|пр[\\s._-]*вход|пиар[\\s._-]*вход|вход[\\s._-]*(для|как|под)?[\\s._-]*(pr|пр|пиар)|pr[\\s._-]*(login|sign)|пиар[\\s._-]*аккаунт',
+    autoUpdate: true,
+    autoRemoveBad: true,      // убирать из партнёров форумы, где нет PR-аккаунта, тема закрыта, форум закрыт/на профилактике         // сам ставить новые версии с GitHub (нужен помощник обновлений)
+    lightMode: true,          // не грузить картинки/видео/шрифты во вкладке бота: быстрее и легче
+    verifyNick: true,        // перед публикацией проверять, что вошли PR-аккаунтом, а не личным
+  },
+  variables: {
+    project: 'Название вашей ролевой',
+    project_url: 'https://myproject.rusff.me',
+    genre: '{фэнтези|постапокалипсис|мистика}',
+    banner: 'https://example.com/banner.png',
+    need: 'любых',
+  },
+  templates: { main: DEFAULT_TEMPLATE },
+  jobs: [],
+  exchange: {
+    our: { name: '', url: '', engine: 'rusff', nick: '', password: '', adThread: '', adTemplate: 'main', replyTemplate: DEFAULT_REPLY },
+    partners: [],
+  },
+};
+
+export async function getConfig() {
+  const { config } = await chrome.storage.local.get('config');
+  const c = config || {};
+  return {
+    settings: { ...DEFAULT_CONFIG.settings, ...(c.settings || {}) },
+    variables: c.variables || { ...DEFAULT_CONFIG.variables },
+    templates: c.templates && Object.keys(c.templates).length ? c.templates : { ...DEFAULT_CONFIG.templates },
+    jobs: c.jobs || [],
+    exchange: {
+      our: { ...DEFAULT_CONFIG.exchange.our, ...((c.exchange || {}).our || {}) },
+      partners: (c.exchange || {}).partners || [],
+    },
+  };
+}
+export const setConfig = (config) => chrome.storage.local.set({ config });
+
+export async function getHistory() {
+  const { history } = await chrome.storage.local.get('history');
+  return history || [];
+}
+export async function addHistory(entry) {
+  const h = await getHistory();
+  h.push(entry);
+  await chrome.storage.local.set({ history: h.slice(-5000) });
+}
+
+export async function getRuntime() {
+  const { runtime } = await chrome.storage.local.get('runtime');
+  return { enabled: false, nextAllowed: {}, blockedUntil: {}, busyUntil: 0, ...(runtime || {}) };
+}
+export async function patchRuntime(patch) {
+  const r = await getRuntime();
+  const n = { ...r, ...patch };
+  await chrome.storage.local.set({ runtime: n });
+  return n;
+}
+
+export async function addLog(text, level = 'info') {
+  const { log } = await chrome.storage.local.get('log');
+  const l = log || [];
+  l.push({ ts: Date.now(), text, level });
+  await chrome.storage.local.set({ log: l.slice(-400) });
+}
+
+export const hostOf = (url) => { try { return new URL(url).host; } catch { return url; } };

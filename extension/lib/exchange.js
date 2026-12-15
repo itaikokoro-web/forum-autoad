@@ -1,0 +1,476 @@
+// Взаимопиар: PR-аккаунт входит на форум партнёра, копирует его рекламу, размещает у нас,
+// затем размещает нашу рекламу у партнёра со ссылкой на то, где стоит его реклама.
+import { ENGINES, CAPTCHA_SEL } from './engines.js';
+import { DEFAULT_CONFIG } from './store.js';
+import { topicIdOnPage, detectEngine, findCreds, findPrButton, clickPrButton, probeSession, fillLogin, submitLogin, readLoginResult, collectLinks, readCodeBlocks } from './pageprobe.js';
+import { Tabber, openReply, sendReply, sleep, notify, navPromise, unblockTab } from './runner.js';
+import { getRuntime, patchRuntime } from './store.js';
+import { render } from './spintax.js';
+import { DEFAULT_REPLY } from './store.js';
+
+// Как называют рекламные разделы и темы. Чем выше вес, тем вероятнее, что это нужная тема взаимной рекламы.
+const KW = [
+  [/взаимн[а-яёa-z0-9_]*\s*[-–]?\s*(пиар|реклам)|рекламообмен|обмен[а-яёa-z0-9_]*\s+(реклам|ссыл)|взаимопиар|взаимореклам/i, 12],
+  [/ваш[а-яё]*(\s+[а-яёa-z]+){0,2}\s*[-–—/+&]\s*наш|наш[а-яё]*(\s+[а-яёa-z]+){0,2}\s*[-–—/+&]\s*ваш|ваш[а-яё]*\s+и\s+наш/i, 11],
+  [/ваш[а-яё]*\s+объявлен/i, 8],   // «ваши жезлы — наши жезлы», «наша-ваша реклама»
+  [/реклама\s+(ваших|других|чужих|партн[а-яёa-z0-9_]+|проект[а-яёa-z0-9_]*|форум[а-яёa-z0-9_]*)|ваша\s+реклам|реклам[а-яёa-z0-9_]*\s+форум/i, 10],
+  [/взаимн/i, 8],
+  [/пиар|\bpr\b|\bpiar\b/i, 6],
+  [/реклам|листовк|\bads?\b|\badv\b|advert|promo/i, 4],
+  [/партн|сотрудничеств/i, 3],
+];
+// это не сама рекламная тема: правила, архив, заявки, шаблоны
+const BAD = /(поиск\s+партн|партн[её]р\S*\s+для\s+игры|соигрок|заключени|баннерообмен|обмен[а-яё]*\s+баннер|88\s*[xх×]\s*31|кнопк|архив|правил|шаблон|инструкц|как\s+(разместить|сделать)|заявк|статист|обсуждени|отзыв|оффтоп|вопрос)/i;
+export const score = (t) => (BAD.test(t) ? 0 : KW.reduce((m, [re, w]) => (re.test(t) ? Math.max(m, w) : m), 0));
+const rnd = (a, b) => new Promise((r) => setTimeout(r, a + Math.random() * (b - a)));
+
+async function loginByHuman(t, probeArgs, cfg, who, log) {
+  await unblockTab(t.id, false);
+  const tab = await chrome.tabs.update(t.id, { active: true });
+  try { await chrome.windows.update(tab.windowId, { focused: true }); } catch {}
+  await log(`Капча при входе на «${who.name}». Решите её и нажмите «Войти» (жду ${cfg.settings.captchaWaitSec} с).`, 'warn');
+  await notify(cfg, 'Нужна капча', `Вход на «${who.name}»: решите капчу и нажмите «Войти».`);
+  const end = Date.now() + cfg.settings.captchaWaitSec * 1000;
+  while (Date.now() < end) {
+    await sleep(3000);
+    try { const s = await t.run(probeSession, probeArgs); if (s.loggedIn) return true; } catch {}
+  }
+  return false;
+}
+
+// Капча на странице (при входе, по кнопке PR-входа, Cloudflare): открываем вкладку и ждём, пока человек её пройдёт
+async function waitCaptcha(t, probeArgs, cfg, who, log) {
+  if (cfg.settings.captchaMode === 'skip') return false;
+  await unblockTab(t.id, false);
+  try { await chrome.tabs.reload(t.id); } catch {}
+  try { const tab = await chrome.tabs.update(t.id, { active: true }); await chrome.windows.update(tab.windowId, { focused: true }); } catch {}
+  const sec = Math.max(60, Number(cfg.settings.captchaWaitSec) || 240);
+  await log(`Капча на «${who.name}»: открыла вкладку с проверкой — пройдите её (жду до ${sec} с).`, 'warn');
+  await notify(cfg, 'Нужна капча', `«${who.name}»: пройдите проверку во вкладке, дальше бот продолжит сам.`);
+  const end = Date.now() + sec * 1000;
+  while (Date.now() < end) {
+    await sleep(2500);
+    try { const s = await t.run(probeSession, probeArgs); if (!s.captcha) { await log(`    «${who.name}»: проверка пройдена, продолжаю.`); return true; } } catch {}
+  }
+  return false;
+}
+
+// Условия «вошли как надо» для openReply
+export async function sessionCheck(who, eng, cfg) {
+  const base = who.url.replace(/\/+$/, ''); const host = new URL(base).host;
+  const learned = ((await getRuntime()).prNicks || {})[host] || '';
+  const probeArgs = { captchaSel: CAPTCHA_SEL, loginProbe: eng.loginProbe, loginForm: eng.loginForm, userBox: eng.userBox, nick: who.nick, nick2: learned };
+  const verify = cfg.settings.verifyNick !== false && !!who.nick;
+  return { probeSession, probeArgs, good: (s) => s.loggedIn && (!verify || s.nickFound) };
+}
+
+// null - вошли как надо; иначе { status, error }
+export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
+  const base = who.url.replace(/\/+$/, '');
+  const host = new URL(base).host;
+  const learned = ((await getRuntime()).prNicks || {})[host] || '';   // ник, под которым форум входит по кнопке PR-входа
+  const probeArgs = { captchaSel: CAPTCHA_SEL, loginProbe: eng.loginProbe, loginForm: eng.loginForm, userBox: eng.userBox, nick: who.nick, nick2: learned };
+  const verify = cfg.settings.verifyNick !== false && !!who.nick;
+  const good = (s) => s.loggedIn && (!verify || s.nickFound);
+  await t.open(base + '/');
+  let s = await t.run(probeSession, probeArgs);
+  if (s.captcha) {
+    if (!(await waitCaptcha(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: `защита от ботов на «${who.name}»: проверку не прошли` };
+    await t.open(base + '/'); s = await t.run(probeSession, probeArgs);
+  }
+  if (good(s)) return null;
+  // 1) Кнопка «PR-вход» на форуме: сама входит под PR-аккаунтом, пароль не нужен
+  const prRe = cfg.settings.prLoginText || DEFAULT_CONFIG.settings.prLoginText;
+  if (s.loggedIn && s.logoutHref && !good(s)) {
+    await log(`«${who.name}»: выхожу из другого аккаунта, чтобы войти через PR-вход.`);
+    await t.open(s.logoutHref); await t.open(base + '/');
+  }
+  for (const page of ['/', eng.loginPath]) {
+    if (page !== '/') await t.open(base + page);
+    let btn = null; try { btn = await t.run(findPrButton, { re: prRe, custom: who.prButton }); } catch {}
+    if (!btn) { await sleep(1500); try { btn = await t.run(findPrButton, { re: prRe, custom: who.prButton }); } catch {} }   // меню могло дорисоваться скриптом
+    if (!btn) continue;
+    await log(`«${who.name}»: нажимаю кнопку «${btn.label}»${btn.href ? ' (' + btn.href.slice(0, 80) + ')' : ''}.`);
+    const navPr = navPromise(t.id, cfg.settings.navTimeoutSec * 1000, null); await navPr.ready;
+    await t.run(clickPrButton, {});
+    try { await navPr.promise; } catch { /* javascript:-кнопка могла войти без перехода: проверим по странице */ }
+    let ok = null;
+    for (let i = 0; i < 6 && !ok; i++) {
+      try { const r = await t.run(probeSession, probeArgs); if (r.captcha) { if (!(await waitCaptcha(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: `капча при PR-входе на «${who.name}»: проверку не прошли` }; continue; } if (r.loggedIn) ok = r; } catch {}
+      if (!ok) await sleep(1000);
+    }
+    if (ok) s = ok;
+    else { await t.open(base + '/'); s = await t.run(probeSession, probeArgs); }
+    if (s.loggedIn) {
+      if (s.selfNick) { const rt = await getRuntime(); await patchRuntime({ prNicks: { ...(rt.prNicks || {}), [host]: s.selfNick } }); }
+      await log(`«${who.name}»: вошёл через PR-вход${s.selfNick ? ' как ' + s.selfNick : ''}.`); return null;
+    }  // ник тут не сверяем: кнопка сама входит под нужным аккаунтом
+    await log(`    после PR-входа: вошли=${s.loggedIn}, ник «${who.nick}» в шапке=${s.nickFound}`, 'warn');
+    break;
+  }
+  // 2) Вход по логину и паролю: из карточки партнёра, запомненные с прошлого раза или опубликованные на самом форуме
+  if (!who.password) {
+    const known = ((await getRuntime()).prCreds || {})[host];
+    let cr = known && known.login ? known : null;
+    if (!cr && !(known && known.none && Date.now() - known.ts < 7 * 864e5)) {
+      await log(`«${who.name}»: кнопки PR-входа нет, ищу на форуме опубликованные логин и пароль PR-аккаунта…`);
+      cr = await findPublishedCreds(t, base, eng, opts.pages || []);
+      const all = (await getRuntime()).prCreds || {};
+      await patchRuntime({ prCreds: { ...all, [host]: cr ? { login: cr.login, pass: cr.pass, ts: Date.now() } : { none: true, ts: Date.now() } } });
+      if (cr) await log(`    нашёл: логин «${cr.login}» (${(cr.ctx || '').slice(0, 90)}…)`);
+    }
+    if (!cr) return { status: 'login_failed', noPr: true, error: `на «${who.name}» нет PR-входа: нет кнопки PR-входа, логин и пароль PR-аккаунта на форуме не опубликованы и в карточке не указаны — форум пропускается` };
+    who = { ...who, nick: cr.login, password: cr.pass, _published: true };
+    probeArgs.nick = cr.login;
+    await t.open(base + '/'); s = await t.run(probeSession, probeArgs);
+  }
+  if (s.loggedIn && s.logoutHref) {
+    await log(`«${who.name}»: выхожу из другого аккаунта, чтобы войти как ${who.nick}.`);
+    await t.open(s.logoutHref);
+  }
+  await t.open(base + eng.loginPath);
+  const filled = await t.run(fillLogin, { userSel: eng.loginUser, passSel: eng.loginPass, user: who.nick, pass: who.password });
+  if (!filled) return { status: 'login_failed', error: `не нашёл форму входа на «${who.name}»` };
+  const pre = await t.run(probeSession, probeArgs);
+  if (pre.captcha) {
+    if (cfg.settings.captchaMode === 'skip') return { status: 'captcha', error: `капча при входе на «${who.name}»` };
+    if (!(await loginByHuman(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: 'капчу при входе не решили вовремя' };
+  } else {
+    const nav = navPromise(t.id, cfg.settings.navTimeoutSec * 1000, null);
+    await nav.ready;
+    const how = await t.run(submitLogin, { passSel: eng.loginPass, submitSel: eng.loginSubmit });
+    if (how === 'no-pass-field' || how === 'no-form') return { status: 'login_failed', error: `на «${who.name}» нет формы входа (${how})` };
+    try { await nav.promise; } catch {}
+    try { const r = await t.run(readLoginResult, {}); await log(`    ответ сайта после входа: ${r.url} · «${r.title}» · ${r.text.slice(0, 160)}`); } catch {}
+  }
+  await t.open(base + '/');
+  s = await t.run(probeSession, probeArgs);
+  if (s.captcha) {
+    if (!(await waitCaptcha(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: `капча после входа на «${who.name}»: проверку не прошли` };
+    await t.open(base + '/'); s = await t.run(probeSession, probeArgs);
+  }
+  if (good(s) || (who._published && s.loggedIn)) { await log(`«${who.name}»: вошёл как ${who.nick}.`); return null; }
+  if (who._published) {
+    const all = (await getRuntime()).prCreds || {}; delete all[host]; await patchRuntime({ prCreds: { ...all, [host]: { none: true, ts: Date.now() } } });
+    return { status: 'login_failed', noPr: true, error: `на «${who.name}» нет рабочего PR-входа: кнопки нет, а опубликованные логин «${who.nick}» и пароль не подошли — форум пропускается` };
+  }
+  await log(`    диагностика входа: вошли=${s.loggedIn}, ник в шапке=${s.nickFound}, форма входа на главной=${s.hasLoginForm}, страница «${s.title}»`, 'warn');
+  return { status: 'login_failed', error: `не удалось войти на «${who.name}» как «${who.nick}»: проверьте ник и пароль${s.loggedIn ? ' (вход есть, но ник не найден в шапке — можно отключить проверку ника в настройках)' : ''}` };
+}
+
+async function findPublishedCreds(t, base, eng, pages) {
+  const look = async () => { try { const r = await t.run(findCreds, {}); return r && r[0]; } catch { return null; } };
+  await t.open(base + '/');
+  let c = await look(); if (c) return c;
+  const urls = pages.filter(Boolean);
+  try {
+    const links = await t.run(collectLinks, { hrefRe: `${eng.forumLinkRe.source}|${eng.topicLinkRe.source}` });
+    for (const l of links) {
+      if (l.page || !/пиар|(^|[^a-zа-я])pr([^a-zа-я]|$)|реклам|правил|аккаунт|для\s+гостей|информац/i.test(l.text)) continue;
+      urls.push(l.last ? topicBase(l.href, eng) : l.href);
+    }
+  } catch {}
+  for (const u of [...new Set(urls)].slice(0, 4)) { await t.open(u); c = await look(); if (c) return c; }
+  return null;
+}
+
+const topicBase = (href, eng) => {
+  const m = href.match(/^(https?:\/\/[^/]+\/)viewtopic\.php\?id=(\d+)/);
+  return m ? `${m[1]}viewtopic.php?id=${m[2]}` : href;
+};
+const ROMAN = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12, xiii: 13, xiv: 14, xv: 15, xx: 20 };
+export const titleNum = (t) => {
+  const m = t.match(/[#№]\s*(\d+)/) || t.match(/(?:часть|ч\.|vol\.?|том|выпуск|part)\s*(\d+)/i) || t.match(/(\d+)\s*[-‑–]?\s*(?:я|ая|ый|ой|й|st|nd|rd|th)\b/i) || t.match(/(\d+)\s*$/) || t.match(/(\d+)/);
+  if (m) { const n = Number(m[1]); return n > 1900 && n < 2100 ? 0 : n; }   // год в названии - не номер
+  const r = t.trim().toLowerCase().match(/\b(xv|xiv|xiii|xii|xi|ix|x|viii|vii|vi|v|iv|iii|ii|i)\s*$/);
+  return r ? ROMAN[r[1]] || 0 : 0;
+};
+// «основа» названия без номера: чтобы понимать, что «Реклама #91» и «Реклама #92» - одна серия
+export const stem = (t) => t.toLowerCase().replace(/[#№]?\s*\d+\s*(?:-?[а-я]{1,2})?\s*$/i, '').replace(/[^а-яa-z]+/gi, ' ').trim();
+
+
+async function discover(t, partner, eng, log) {
+  const base = partner.url.replace(/\/+$/, '');
+  await t.open(base + '/');
+  let st = {}; try { st = await t.run(detectEngine, {}); } catch {}
+  const hrefRe = `${eng.forumLinkRe.source}|${eng.topicLinkRe.source}|viewtopic\\.php\\?pid=\\d+`;   // ещё ссылки на сообщение (…?pid=N)
+  let links = await t.run(collectLinks, { hrefRe });
+  if (!links.some((l) => score(l.text) > 0)) { await sleep(1500); links = await t.run(collectLinks, { hrefRe }); }
+  const seen = new Set(); const topics = []; const forums = [];
+  for (const l of links) {
+    if (l.page && !l.last) continue;
+    const isTopic = eng.topicLinkRe.test(l.href) || /viewtopic\.php\?pid=\d+/.test(l.href);
+    let sc = score(l.text);
+    // раздел с «поэтическим» названием: смотрим описание («НЕФРИТОВЫЙ ЖЕЗЛ [реклама]»)
+    let viaCtx = false;
+    if (!sc && !l.last && l.ctx && !BAD.test(l.text)) {   // только начало описания: «[реклама]» рядом с названием, а не случайное слово в тексте
+      const head = l.ctx.replace(l.text, '').trim().slice(0, 50);
+      const c = score(head); if (c >= 4) { sc = c - 1; viaCtx = true; }
+    }
+    if (!sc) continue;
+    if (isTopic) {
+      const href = topicBase(l.href, eng); if (seen.has(href)) continue; seen.add(href);
+      topics.push({ href, text: l.text, sc: sc + (l.last ? 1 : 0), n: titleNum(l.text), last: !!l.last });
+    } else forums.push({ href: l.href, text: l.text, sc, viaCtx });
+  }
+  topics.sort((a, b) => b.sc - a.sc || b.n - a.n);
+  forums.sort((a, b) => b.sc - a.sc);
+  let fromForum = [];
+  if (forums.length) {
+    const best = forums[0];
+    await t.open(best.href);
+    const tl = (await t.run(collectLinks, { hrefRe: eng.topicLinkRe.source })).filter((l) => !l.last && !l.page);
+    const seenF = new Set(); const ft = [];
+    tl.forEach((l, i) => { const u = topicBase(l.href, eng); if (seenF.has(u)) return; seenF.add(u); ft.push({ ...l, href: u, sc: score(l.text), i }); });
+    // открытая тема с самым подходящим названием; среди одинаковых — с наибольшим номером («Реклама #8»)
+    const open = ft.filter((x) => !x.closed && !BAD.test(x.text));
+    // темы без «рекламных» слов берём, только если сам раздел явно рекламный («Реклама», «[реклама]») и подходящих по названию нет;
+    // иначе в кандидаты попадают «F.A.Q.», «Занятые внешности» и т. п.
+    const named = open.filter((x) => x.sc > 0);
+    const pool = named.length ? named : (!best.viaCtx && best.sc >= 4 ? open.slice(0, 3) : []);
+    pool.sort((a, b) => b.sc - a.sc || titleNum(b.text) - titleNum(a.text) || a.i - b.i);
+    fromForum = pool.slice(0, 5);
+    if (pool.length) await log(`    раздел «${best.text}»: ` + pool.slice(0, 3).map((x) => `«${x.text}»`).join(', '));
+  }
+  // порядок: активные темы (ссылка «последнее сообщение» в рекламном разделе) → темы раздела → прочие ссылки
+  const out = []; const add = (x) => { if (!out.some((o) => o.href === x.href)) out.push({ href: x.href, text: x.text }); };
+  topics.filter((x) => x.last).forEach(add); fromForum.forEach(add); topics.filter((x) => !x.last).forEach(add);
+  if (out.length) await log(`Кандидаты на рекламную тему «${partner.name}»: ` + out.slice(0, 4).map((c) => `«${c.text}»`).join(', '));
+  else await log(`На главной «${partner.name}» нет ссылок на рекламу/пиар (проверено ${links.length} ссылок на разделы и темы)${st.empty ? '; форум показывает «Форум пуст»' : ''}`);
+  return { items: out.slice(0, 6), frozen: !!st.frozen, empty: !!st.empty, maint: !!st.maint };
+}
+
+// Код рекламы партнёра: берём блок «Код:» из первого сообщения темы прямо со страницы (цитировать ничего не нужно).
+async function readPartnerAd(t, partner, eng, threadUrl) {
+  await t.open(threadUrl);
+  let r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock });
+  if (!r.blocks.length) { await sleep(1500); r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock }); }   // страница могла дорисоваться
+  const d = r.diag || {};
+  if (r.noPost) return { error: `не нашёл сообщений в рекламной теме: страница «${d.title || '?'}» (${d.url || threadUrl}); тема не существует или недоступна PR-аккаунту` };
+  if (!r.blocks.length) return { error: `в первом сообщении рекламной темы нет блока «Код:» с рекламой (страница «${d.title || '?'}», сообщение ${d.postId || '?'}, блоков pre: ${d.pre ?? '?'}, загрузка: ${d.ready || '?'})` };
+  // Настоящая реклама — BBCode со ссылкой ([url=…]) и обычно картинкой. Не берём HTML-кнопки баннерообмена (<a><img>),
+  // анкеты-заявки («1. Название… 2. Ссылка…»), голое название форума и прочие служебные блоки.
+  const kind = (b) => {
+    if (/<a\s+href|<img\s/i.test(b) && !/\[(url|img)/i.test(b)) return 'html';
+    if (!/\[url\s*=|\[img\]/i.test(b)) return 'text';
+    if (/(^|\n)\s*1[.)]\s/.test(b) && /(^|\n)\s*2[.)]\s/.test(b) && /(назван|ссылк|адрес|код\s+ваш|ваш\s+ответ)/i.test(b)) return 'form';
+    if (b.replace(/\[[^\]]*\]/g, '').trim().length < 3 && !/\[img\]/i.test(b)) return 'text';
+    return 'ad';
+  };
+  const kinds = r.blocks.map(kind);
+  const ads = r.blocks.filter((b, i) => kinds[i] === 'ad');
+  if (!ads.length) {
+    if (kinds.includes('html') && !kinds.includes('form')) return { error: 'это баннерообмен (HTML-кнопки 88×31 по заявке), а не тема взаимной рекламы' };
+    const what = [...new Set(kinds)].map((k) => ({ html: 'HTML-кнопки', form: 'анкета-заявка', text: 'текст без ссылки' }[k])).join(', ');
+    return { error: `в первом сообщении рекламной темы нет блока «Код:» с рекламой форума (есть только: ${what || 'ничего'})` };
+  }
+  // свой код форума — тот, где есть его адрес (с учётом переезда на другой домен)
+  const hosts = [new URL(partner.url).host, d.url ? new URL(d.url).host : ''].filter(Boolean).map((h) => h.replace(/^www\./, '').toLowerCase());
+  const own = ads.filter((b) => hosts.some((h) => b.toLowerCase().includes(h)));
+  const list = own.length ? own : ads;
+  const n = Math.max(1, Number(partner.codeIndex) || 1);
+  const pick = list[Math.min(n, list.length) - 1];
+  return { text: pick, count: r.blocks.length };
+}
+
+const isPostLink = (u) => /(pid=\d+|#p\d+|#pid\d+)/.test(u || '');
+
+// Подготовка обмена (шаги 1-2): найти тему, скопировать код рекламы, проверить вход и открыть форму ответа у партнёра.
+// Ничего не публикует, поэтому её можно делать заранее, пока идёт пауза на нашем форуме.
+export async function prepareExchange(partner0, cfg, { log, state, discovered, adCache, dry = false }) {
+  const partner = { ...partner0, name: partner0.name || new URL(partner0.url).host };
+  const our = cfg.exchange.our;
+  let ePar = ENGINES[partner.engine || 'rusff'];
+  const parBase = partner.url.replace(/\/+$/, '');
+  const extra = {};
+  if (!our.adThread) return { status: 'error', error: 'в настройках не указана рекламная тема вашего форума', extra };
+  const tp = new Tabber(cfg.settings.navTimeoutSec * 1000, cfg.settings.lightMode !== false);   // вкладка партнёра
+  const started = Date.now();
+  const inner = async () => {
+    await tp.init();
+    extra.stage = 'read';
+    await log(`1/5 «${partner.name}»: ищу рекламную тему и копирую код рекламы…`);
+    // движок форума: по адресу его не всегда угадать (свои домены), поэтому смотрим на страницу один раз и запоминаем
+    {
+      const host = new URL(parBase).host;
+      let eng = ((await getRuntime()).engines || {})[host];
+      if (!eng) {
+        await tp.open(parBase + '/');
+        let d = {}; try { d = await tp.run(detectEngine, {}); } catch {}
+        eng = d.punbb ? 'rusff' : d.mybb ? 'mybb' : '';
+        if (!eng) return { status: 'error', unsupported: true, error: `форум «${partner.name}» работает не на rusff/mybb${d.gen ? ' (' + d.gen + ')' : ''}: такой движок бот не поддерживает — форум пропускается`, extra };
+        await patchRuntime({ engines: { ...((await getRuntime()).engines || {}), [host]: eng } });
+      }
+      if (ENGINES[eng] !== ePar) { await log(`    движок форума: ${eng === 'mybb' ? 'MyBB' : 'rusff/mybb.ru'}`); ePar = ENGINES[eng]; partner.engine = eng; }
+    }
+    const retryable = (r) => r.status === 'closed' || /нет прав писать|баннерообмен|нет блока «код|не нашёл сообщений|нет поля сообщения|не найдена страница/i.test(r.error || '');
+    const attempt = async (threadUrl) => {
+      extra.partnerThread = threadUrl;
+      await log(`    тема: ${threadUrl}`);
+
+      const ourPostUrl = state?.ourPostUrl || null;
+      let partnerAd = null;
+      if (!ourPostUrl) {
+        const ttl = (Number(cfg.settings.adCacheHours) || 0) * 3600 * 1000;
+        const c = !dry && ttl > 0 ? (adCache || {})[partner.id] : null;
+        if (c && c.thread === threadUrl && c.text && Date.now() - c.ts < ttl) {
+          partnerAd = c.text;
+          await log(`    беру запомненный код рекламы (скопирован ${Math.max(1, Math.round((Date.now() - c.ts) / 60000))} мин назад), страницу не загружаю.`);
+        } else {
+          let r = await readPartnerAd(tp, partner, ePar, threadUrl);
+          if (r.error) {   // возможно, раздел виден только после входа
+            const la = await ensureLogin(tp, partner, ePar, cfg, log, { pages: [threadUrl] });
+            if (la) return { ...la, extra };
+            r = await readPartnerAd(tp, partner, ePar, threadUrl);
+          }
+          if (r.error) return { status: 'error', error: r.error, extra };
+          partnerAd = r.text;
+          extra.adFresh = { thread: threadUrl, text: partnerAd };
+          await log(`    скопировано ${partnerAd.length} симв.: ${partnerAd.slice(0, 80).replace(/\s+/g, ' ')}…`);
+        }
+        extra.partnerAdPreview = partnerAd.slice(0, 160);
+      } else {
+        await log(`    реклама «${partner.name}» у нас уже размещена (${ourPostUrl}), копировать не нужно.`);
+      }
+
+      // заранее открываем форму ответа у партнёра: проверяем вход и права ДО того, как что-то публиковать у себя
+      extra.stage = 'partner_login';
+      await log(`2/5 «${partner.name}»: проверяю вход ${partner.nick || 'PR-аккаунта'} и форму ответа…`);
+      const sp = await sessionCheck(partner, ePar, cfg);
+      const openPar = () => openReply(tp, { base: parBase, eng: ePar, threadUrl, label: partner.name, cfg, who: partner,
+        ensure: () => ensureLogin(tp, partner, ePar, cfg, log, { pages: [threadUrl] }), ...sp });
+      const readyPar = await openPar();
+      if (readyPar.status !== 'ready') return { status: readyPar.status, error: readyPar.error, limitFull: readyPar.limitFull, extra };
+      return { status: 'ready', tp, readyPar, openPar, partnerAd, ourPostUrl, threadUrl, extra, started, prepMs: Date.now() - started, ePar };
+    };
+    // Адрес темы: указан вручную, запомнен с прошлого раза или ищется на форуме. Если тема не подошла (закрыта, нет кода,
+    // нет поля ответа), пробуем следующую найденную, а запомненную перепроверяем поиском заново.
+    let list = partner.adThread ? [{ href: partner.adThread, text: '' }] : (discovered ? [{ href: discovered, text: '' }] : null);
+    let fromDiscover = false, loggedIn = false, empty = false, attempts = 0;
+    const tried = new Set(); let last = null;
+    const full = [];   // серии тем («Реклама #N»), в которых уже нет места: меньшие номера той же серии пропускаем
+    for (let round = 0; round < 3; round++) {
+      if (!list) {
+        const d = await discover(tp, partner, ePar, log); fromDiscover = true; empty = d.empty;
+        if (d.maint && !d.items.length) return { status: 'error', error: `на «${partner.name}» профилактика или форум закрыт — форум пропускается`, extra };
+        if (d.frozen && !d.items.length) return { status: 'error', frozen: true, error: `на «${partner.name}» пиар приостановлен: форум на заморозке — форум пропускается`, extra };
+        list = d.items;
+      }
+      for (const c of list) {
+        const url = c.href;
+        if (tried.has(url) || attempts >= 6) continue; tried.add(url);
+        if (c.text && full.some((f) => f.stem === stem(c.text) && titleNum(c.text) <= f.n)) continue;
+        attempts++;
+        let url2 = url;
+        if (/viewtopic\.php\?pid=\d+/.test(url) && !/[?&]id=\d+/.test(url)) {   // ссылка на сообщение: узнаём номер самой темы
+          try { await tp.open(url); const id = await tp.run(topicIdOnPage, {}); if (id) url2 = `${new URL(tp.lastUrl || url).origin}/viewtopic.php?id=${id}`; } catch {}
+          if (url2 !== url) { if (tried.has(url2)) continue; tried.add(url2); }
+        }
+        if (fromDiscover) { extra.discovered = true; extra.discoveredThread = url2; }
+        const r = await attempt(url2);
+        if (r.status === 'ready') return r;
+        last = r;
+        if (r.limitFull && c.text) full.push({ stem: stem(c.text), n: titleNum(c.text) });
+        if (!retryable(r)) return r;
+        await log(`    тема не подошла (${String(r.error || r.status).slice(0, 110)}), пробую другую.`, 'warn');
+      }
+      if (partner.adThread || attempts >= 6) break;
+      if (!fromDiscover) { list = null; continue; }   // запомненная тема не сработала: ищем заново
+      if (loggedIn) break;
+      // гостю тема могла быть не видна (скрытые разделы, «Форум пуст»): входим PR-аккаунтом и ищем ещё раз
+      await log(`    вхожу PR-аккаунтом и ищу рекламную тему ещё раз…`);
+      const la = await ensureLogin(tp, partner, ePar, cfg, log, {});
+      if (la) return { ...la, extra };
+      loggedIn = true; list = null;
+    }
+    if (last) return last;
+    return { status: 'error', noThread: true, error: empty
+      ? `на «${partner.name}» разделы скрыты даже от PR-аккаунта (форум показывает «Форум пуст») — форум пропускается`
+      : `на «${partner.name}» нет темы взаимной рекламы (искала по названиям и описаниям разделов: «реклама», «пиар», «взаимопиар», «рекламообмен», «листовки» и т. п., в том числе после входа) — форум пропускается`, extra };
+  };
+  let res;
+  try { res = await inner(); } catch (e) { res = { status: 'error', error: String(e?.message || e), extra }; }
+  if (res.status !== 'ready') await tp.close();
+  return res;
+}
+
+// Публикация (шаги 3-5): реклама партнёра у нас, затем наша реклама у партнёра.
+// ourTab - общая вкладка нашего форума, если обменов идёт несколько подряд (тогда она не закрывается).
+export async function publishExchange(prep, partner0, cfg, { dry = false, log, hooks, ourTab = null }) {
+  const partner = { ...partner0, name: partner0.name || new URL(partner0.url).host };
+  const tPub = Date.now();
+  const ex = cfg.exchange; const our = ex.our;
+  const eOur = ENGINES[our.engine || 'rusff'];
+  const ePar = prep.ePar || ENGINES[partner.engine || 'rusff'];
+  const ourHost = new URL(our.url).host; const parHost = new URL(partner.url).host;
+  const ourBase = our.url.replace(/\/+$/, '');
+  const { tp, readyPar, openPar, partnerAd, extra } = prep;
+  let ourPostUrl = prep.ourPostUrl;
+  const to = ourTab || new Tabber(cfg.settings.navTimeoutSec * 1000, cfg.settings.lightMode !== false);
+  try {
+    if (!ourTab) await to.init();
+    // 3. реклама партнёра в нашей теме
+    if (!ourPostUrl) {
+      extra.stage = 'our_post';
+      await log(`3/5 Наш форум «${our.name}»: размещаю рекламу «${partner.name}»…`);
+      let r;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (!dry) await hooks.before(ourHost);
+        const so = await sessionCheck(our, eOur, cfg);
+        const ready = await openReply(to, { base: ourBase, eng: eOur, threadUrl: our.adThread, label: our.name, cfg, who: our,
+          ensure: () => ensureLogin(to, our, eOur, cfg, log), ...so });
+        r = ready.status !== 'ready' ? ready : await sendReply(to, ready, { eng: eOur, text: partnerAd, label: our.name, cfg, dry, log });
+        if (r.status === 'flood' && !dry && hooks.flood && attempt === 0) {
+          await log('    наш форум просит писать реже: увеличиваю паузу и повторяю.', 'warn');
+          await hooks.flood(ourHost);
+          continue;
+        }
+        break;
+      }
+      if (r.status !== 'ok' && r.status !== 'dry_run') return { status: r.status, error: `у нас: ${r.error || ''}`, extra };
+      if (!dry) {
+        await hooks.after(ourHost);
+        const m = our.adThread.match(eOur.tidRe);
+        ourPostUrl = isPostLink(r.postUrl) ? r.postUrl : eOur.lastUrl(ourBase, m ? m[1] : '');
+        extra.ourPostUrl = ourPostUrl;
+        await log(`    размещено у нас: ${ourPostUrl}`, 'ok');
+      }
+    } else {
+      await log(`3/5 пропускаю: у нас уже размещено.`);
+    }
+
+    // 4. наша реклама + ссылка на то, где стоит их реклама
+    await log(`4/5 Готовлю нашу рекламу…`);
+    const vars = { ...cfg.variables, forum_name: partner.name, partner_name: partner.name };
+    const tplOur = cfg.templates[our.adTemplate];
+    if (tplOur === undefined) return { status: 'error', error: `шаблон нашей рекламы «${our.adTemplate}» не найден`, extra };
+    // «Простой» режим (adPlain): код рекламы вставлен как есть, без вариаций и переменных — скобки { } в нём не трогаем
+    const ourAd = our.adPlain ? tplOur.trim() : render(tplOur, vars);
+    const replyTpl = our.replyTemplate || DEFAULT_REPLY;
+    const MARK = '\u0001AD\u0001';
+    const message = render(replyTpl, { ...vars, our_ad: MARK, partner_ad_link: ourPostUrl || '(ссылка появится после публикации)' }).split(MARK).join(ourAd);
+    extra.message = message.slice(0, 400);
+
+    // 5. отправка у партнёра в уже открытой форме
+    extra.stage = 'partner_post';
+    await log(`5/5 Размещаю нашу рекламу на «${partner.name}»…`);
+    if (!dry) await hooks.before(parHost);
+    const r2 = await sendReply(tp, readyPar, { eng: ePar, text: message, label: partner.name, cfg, dry, log, reopen: openPar });
+    const secs = Math.round((Date.now() - prep.started) / 1000);
+    extra.seconds = secs; extra.pageLoads = tp.loads + to.loads;
+    if (dry) return { status: r2.status === 'dry_run' ? 'dry_run' : r2.status, error: r2.error, extra };
+    if (r2.status === 'ok') { await hooks.after(parHost); await log(`    готово: страниц ${extra.pageLoads}; подготовка ${Math.round((prep.prepMs || 0) / 1000)} с, публикация ${Math.round((Date.now() - tPub) / 1000)} с (с паузами)`); return { status: 'ok', postUrl: r2.postUrl, extra }; }
+    return { status: r2.status, error: `у партнёра: ${r2.error || ''}`, extra };
+  } catch (e) {
+    return { status: 'error', error: String(e?.message || e), extra };
+  } finally {
+    await tp.close(); if (!ourTab) await to.close();
+  }
+}
+
+// Подготовка и публикация подряд (одиночный запуск: кнопки «Проба» и «Обмен»)
+export async function executeExchange(partner, cfg, { dry = false, log, hooks, state, discovered, adCache }) {
+  const prep = await prepareExchange(partner, cfg, { log, state, discovered, adCache, dry });
+  if (prep.status !== 'ready') return { status: prep.status, error: prep.error, extra: prep.extra };
+  return publishExchange(prep, partner, cfg, { dry, log, hooks });
+}

@@ -1,0 +1,257 @@
+// Эти функции выполняются ВНУТРИ страницы форума (chrome.scripting.executeScript).
+// Они обязаны быть самодостаточными: никаких ссылок на внешние переменные модуля.
+
+export function probeThread(a) {
+  const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const cap = [...document.querySelectorAll(a.captchaSel)].some(vis);
+  const cf = /just a moment|checking your browser|attention required/.test((document.title || '').toLowerCase());
+  const authors = [...document.querySelectorAll(a.authorSel)].map((e) => e.textContent.trim()).filter(Boolean);
+  return {
+    url: location.href, title: document.title, captcha: cap || cf, authors,
+    loggedIn: !!document.querySelector(a.loginProbe), hasLoginForm: !!document.querySelector(a.loginForm),
+  };
+}
+
+export function fillForm(a) {
+  const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const captcha = [...document.querySelectorAll(a.captchaSel)].some(vis) ||
+    /just a moment|checking your browser|attention required/.test((document.title || '').toLowerCase());
+  const ta = document.querySelector(a.messageSel);
+  const errEls = [...document.querySelectorAll(a.errorSel)].map((e) => e.innerText.trim()).filter(Boolean);
+  if (!ta) {
+    return { found: false, captcha, hasLoginForm: [...document.querySelectorAll(a.loginForm)].some((el) => !el.closest('#PRlogin, .prlogin-form, [id*=quick_login], .modal') && el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden'), url: location.href, title: document.title,
+             error: errEls.join(' | ').slice(0, 500), bodyText: (document.body ? document.body.innerText : '').slice(0, 800) };
+  }
+  ta.focus();
+  ta.value = a.text;
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  ta.dispatchEvent(new Event('change', { bubbles: true }));
+  return { found: true, captcha, url: location.href };
+}
+
+export function clickSubmit(a) {
+  const b = document.querySelector(a.submitSel);
+  if (!b) return false;
+  b.click();
+  return true;
+}
+
+export function analyzeResult(a) {
+  const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const captcha = [...document.querySelectorAll(a.captchaSel)].some(vis) ||
+    /just a moment|checking your browser|attention required/.test((document.title || '').toLowerCase());
+  const error = [...document.querySelectorAll(a.errorSel)].map((e) => e.innerText.trim()).filter(Boolean).join(' | ').slice(0, 500);
+  const main = ((document.querySelector('#pun-main, #content, main') || document.body || {}).innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  return { url: location.href, title: document.title, captcha, error, main, hasMessage: !!document.querySelector(a.messageSel),
+           bodyText: (document.body ? document.body.innerText : '').slice(0, 800) };
+}
+
+// Заполнена ли тема: форумы пишут «максимально допустимое количество сообщений в теме — N» (обычно 2000)
+export function readFill() {
+  const txt = document.body ? document.body.innerText : '';
+  const m = txt.match(/максимально\s+допустимое\s+количество\s+сообщений\s+в\s+теме\s*[—–-]\s*(\d+)/i);
+  const nums = [...document.querySelectorAll('.pagelink a, .pagination a')].map((a) => parseInt(a.textContent, 10)).filter((n) => n > 0);
+  const pages = nums.length ? Math.max(...nums) : 1;
+  const here = document.querySelectorAll('.post').length;
+  const cur = Number((location.href.match(/[?&]p=(\d+)/) || [0, 1])[1]) || 1;
+  let est = pages <= 1 ? here : (pages - 1) * 30 + (cur === pages ? here : 30);
+  const tot = txt.match(/сообщени[йяе]\s+\d+\s*(?:[-–—]\s*\d+\s*)?(?:страниц\S*\s+\d+\s+)?из\s+(\d+)/i);
+  const exact = tot ? Number(tot[1]) : 0;
+  if (exact) est = exact;
+  return { limit: m ? Number(m[1]) : 0, pages, est, exact, title: document.title, posts: here };
+}
+
+// Логин и пароль PR-аккаунта, которые форум сам публикует для рекламщиков («PR-аккаунт: логин Реклама, пароль 1234»)
+export function findCreds() {
+  const txt = (document.body ? document.body.innerText : '').replace(/\u00a0/g, ' ');
+  const out = [];
+  const passRe = /(?:пароль|пасс|password|pass)\s*[:：=—–-]\s*([^\s,;|]{1,40})/gi;
+  let m;
+  while ((m = passRe.exec(txt))) {
+    const from = Math.max(0, m.index - 260);
+    const win = txt.slice(from, m.index + m[0].length + 120);
+    if (!/пиар|(^|[^a-zа-я])pr([^a-zа-я]|$)|реклам|piar/i.test(win)) continue;
+    const before = txt.slice(from, m.index);
+    const lm = [...before.matchAll(/(?:логин|ник(?:нейм)?|имя(?:\s+пользователя)?|login|username|аккаунт|акк)\s*[:：=—–-]\s*([^\n,;|]{1,40}?)\s*(?=\n|,|;|\||$)/gi)];
+    const clean = (v) => String(v || '').trim().replace(/^[«"'“]+|[»"'”.,;)]+$/g, '').trim();
+    const login = lm.length ? clean(lm[lm.length - 1][1]) : '';
+    const pass = clean(m[1]);
+    if (login && pass && !/^\*+$/.test(pass)) out.push({ login, pass, ctx: win.replace(/\s+/g, ' ').slice(0, 160) });
+  }
+  return out;
+}
+
+// Движок форума и особые состояния главной страницы
+export function detectEngine() {
+  const q = (sel) => document.querySelectorAll(sel).length;
+  const punbb = q('a[href*="viewtopic.php?id="], a[href*="viewforum.php?id="], #pun, #pun-index, #pun-main');
+  const mybb = q('a[href*="showthread.php"], a[href*="forumdisplay.php"], a[href*="member.php?action="], a[href*="newreply.php"]');
+  const gen = ((document.querySelector('meta[name=generator]') || {}).content || '').slice(0, 40);
+  const main = (document.querySelector('#pun-main') || document.body || {}).innerText || '';
+  const txt = document.body ? document.body.innerText : '';
+  return {
+    punbb, mybb, gen,
+    empty: /форум\s+пуст|не\s+имеете\s+прав\s+для\s+просмотра\s+этих\s+форумов/i.test(main),
+    frozen: /(пиар|реклам\S*)[^.\n]{0,60}(приостановлен|не\s+принима\S*|временно\s+закрыт)|в\s+состоянии\s+заморозки|форум\s+заморож\S*|на\s+заморозке/i.test(txt),
+    maint: /профилактик|технически[ех]\s+работ|форум\s+(временно\s+)?(закрыт|недоступен|отключ)|maintenance|board\s+is\s+(closed|unavailable)/i.test(main),
+  };
+}
+
+// Номер темы на странице, куда привела ссылка на сообщение (viewtopic.php?pid=…)
+export function topicIdOnPage() {
+  const ids = {};
+  for (const a of document.querySelectorAll('a[href*="viewtopic.php?id="], a[href*="post.php?tid="], link[rel=canonical]')) {
+    const h = a.getAttribute('href') || '';
+    const m = h.match(/(?:viewtopic\.php\?id|post\.php\?tid)=(\d+)/); if (!m) continue;
+    const w = /post\.php\?tid/.test(h) || a.closest('.pagelink, .pagination, .linkst, .linksb, #pun-crumbs1, .crumbs') || a.tagName === 'LINK' ? 5 : 1;
+    ids[m[1]] = (ids[m[1]] || 0) + w;
+  }
+  const best = Object.entries(ids).sort((a, b) => b[1] - a[1])[0];
+  return best ? best[0] : null;
+}
+
+// ---- взаимопиар ----
+
+// Состояние сессии на форуме: вошли ли, под каким ником, есть ли форма входа, ссылка «Выход».
+export function probeSession(a) {
+  const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const captcha = [...document.querySelectorAll(a.captchaSel)].some(vis) ||
+    /just a moment|checking your browser|attention required/.test((document.title || '').toLowerCase());
+  const logout = document.querySelector(a.loginProbe);
+  const boxes = [...document.querySelectorAll(a.userBox)];
+  const text = (boxes.length ? boxes.map((b) => b.innerText).join('\n') : (document.body ? document.body.innerText : '').slice(0, 1500)).toLowerCase();
+  return {
+    url: location.href, captcha, loggedIn: !!logout, logoutHref: logout ? logout.href : null,
+    hasLoginForm: [...document.querySelectorAll(a.loginForm)].some((el) => !el.closest('#PRlogin, .prlogin-form, [id*=quick_login], .modal') && el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden'),
+    selfNick: (() => { const l = boxes.map((b) => b.querySelector("a[href*='profile.php']")).find(Boolean); return l ? (l.textContent || '').trim() : ''; })(),
+    nickFound: [a.nick, a.nick2].filter(Boolean).some((nk) => text.includes(String(nk).toLowerCase()) ||
+      [...document.querySelectorAll("a[href*='profile.php'], a[href*='action=profile'], a[href*='usercp'], a[href*='user']")]
+        .some((l) => (l.textContent || '').trim().toLowerCase() === String(nk).trim().toLowerCase())),
+    title: document.title,
+  };
+}
+
+export function fillLogin(a) {
+  const u = document.querySelector(a.userSel), p = document.querySelector(a.passSel);
+  if (!u || !p) return false;
+  for (const [el, v] of [[u, a.user], [p, a.pass]]) {
+    el.focus(); el.value = v;
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  const remember = document.querySelector("input[name=save_pass], input[name=remember], input[name=rememberme]");
+  if (remember && remember.type === 'checkbox') remember.checked = true;
+  return true;
+}
+
+// Кнопка «PR-вход»: на форумах называется по-разному («PR-вход», «pr», «Реклама»…), но обычно это ссылка javascript://
+// в меню для гостей. Приоритет: своё название кнопки > явное «PR-вход» > короткое «pr/реклама/пиар» у javascript-ссылки.
+export function findPrButton(a) {
+  const strong = new RegExp(a.re, 'i');
+  const weak = /(^|[^a-zа-яё])(pr|пр|пиар|реклам[а-яё]*|ads?|партн[а-яё]*|взаимн[а-яё]*)([^a-zа-яё]|$)/i;
+  const custom = (a.custom || '').trim().toLowerCase();
+  const vis = (el) => { const r = el.getBoundingClientRect(); const st = getComputedStyle(el); return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none'; };
+  document.querySelectorAll('[data-autoad-pr]').forEach((e) => e.removeAttribute('data-autoad-pr'));
+  const list = [];
+  // 1) по устройству: стандартный плагин PR-входа rusff (PR['in_1'](), пункт меню navpr_1) и формы prlogin (MyBB).
+  //    Надпись может быть любой («adv.», «Реклама», картинка), кнопка может прятаться в выпадающем меню.
+  for (const el of document.querySelectorAll("a[onclick], button, input[type=submit], input[type=button], li[id^=navpr_] a, li[id^=navprlogin] a, .pr-li a")) {
+    const oc = el.getAttribute('onclick') || '';
+    const form = el.form || el.closest('form');
+    const struct = /\bPR\s*\[\s*['"]in_?\d*['"]\s*\]\s*\(|\bPR\.in_?\d*\s*\(|\bPr_?Login\s*\(|\bpr_?login\s*\(/i.test(oc) || !!el.closest('li[id^=navpr_], li[id^=navprlogin], .pr-li')
+      || /prlogin|pr-login|pr_login/i.test((el.className || '') + ' ' + (el.id || '') + ' ' + (form ? (form.className || '') + ' ' + (form.id || '') : ''))
+      || !!(form && form.querySelector('input[name=action][value=prlogin]'));
+    if (!struct || el.closest('#PRlogin')) continue;
+    const label = ((el.value || '') + ' ' + (el.textContent || '') + ' ' + (el.title || '') + ' ' + ((el.querySelector('img') || {}).alt || '')).replace(/\s+/g, ' ').trim() || 'PR-вход';
+    // у плагина бывает несколько кнопок: «PR-вход» и «Читать»/«Читатель» (аккаунт только для чтения) — нам нужна первая
+    let sc = 90;
+    if (/(^|[^a-zа-яё])(pr|пр|пиар|реклам|adv|вход)/i.test(label)) sc += 8;
+    if (/читат|читалк|reader|гост|guest|наблюд|просмотр|read\b/i.test(label)) sc -= 70;
+    const num = (oc.match(/in_?(\d+)/) || [0, 1])[1]; sc -= Math.min(5, Number(num) - 1);
+    if (custom && label.toLowerCase().includes(custom)) sc = 100;
+    list.push({ el, label: label.slice(0, 40), sc, len: label.length });
+  }
+  for (const el of document.querySelectorAll("a, button, input[type=button], input[type=submit], [role=button], [onclick]")) {
+    const label = ((el.value || '') + ' ' + (el.textContent || '') + ' ' + (el.title || '') + ' ' + (el.getAttribute('aria-label') || '')).replace(/\s+/g, ' ').trim();
+    if (!label || label.length > 60) continue;
+    const hidden = !vis(el);   // кнопка может сидеть в свёрнутом меню: такую берём, только если надпись явно про PR-вход
+    if (hidden && !(strong.test(label) || (custom && label.toLowerCase().includes(custom)))) continue;
+    if (el.closest('.post, .postmsg, .post-content, #pun-main .forum, .tclcon')) continue;
+    const href = (el.getAttribute('href') || '').trim();
+    const js = /^javascript:/i.test(href) || href === '#' || href === '' || el.hasAttribute('onclick');
+    let sc = 0;
+    if (custom && label.toLowerCase().includes(custom)) sc = 100;
+    else if (strong.test(label)) sc = 50;
+    else if (js && weak.test(label)) sc = 30;
+    if (sc) list.push({ el, label, sc, len: label.length });
+  }
+  if (!list.length) return null;
+  list.sort((x, y) => y.sc - x.sc || x.len - y.len);
+  const b = list[0]; b.el.setAttribute('data-autoad-pr', '1');
+  return { label: b.label, href: b.el.href || null, tag: b.el.tagName.toLowerCase(), alt: list.slice(1, 4).map((x) => x.label) };
+}
+export function clickPrButton() {
+  const el = document.querySelector('[data-autoad-pr]'); if (!el) return false;
+  el.click(); return true;
+}
+
+// Отправка формы входа: берём кнопку именно из формы с полем пароля (а не первую кнопку на странице, напр. поиск)
+export function submitLogin(a) {
+  const p = document.querySelector(a.passSel); if (!p) return 'no-pass-field';
+  const form = p.form || p.closest('form'); if (!form) return 'no-form';
+  const btn = form.querySelector(a.submitSel) || form.querySelector("input[type=submit], button[type=submit], button:not([type])");
+  if (btn) { btn.click(); return 'clicked'; }
+  try { form.requestSubmit(); return 'requestSubmit'; } catch { form.submit(); return 'submit'; }
+}
+
+// Что показал сайт после попытки входа (для диагностики)
+export function readLoginResult() {
+  const err = [...document.querySelectorAll('.error, .error-box, #pun-main .info, .msg, #msg, .infldset, .pun .block')]
+    .map((e) => (e.innerText || '').trim()).filter(Boolean).join(' | ').replace(/\s+/g, ' ').slice(0, 300);
+  return { url: location.href, title: document.title, text: err || (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 300) };
+}
+
+// Ссылки на странице, чей адрес подходит под regex; возвращает абсолютный href и текст.
+export function collectLinks(a) {
+  const re = new RegExp(a.hrefRe);
+  const out = [], seen = new Set();
+  for (const el of document.querySelectorAll('a[href]')) {
+    if (!re.test(el.href)) continue;
+    const text = (el.textContent || '').trim().replace(/\s+/g, ' ');
+    if (!text || seen.has(el.href)) continue;
+    seen.add(el.href);
+    const row = el.closest('.tclcon, tr, li, .topic, .forum');
+    const cell = el.closest('.tclcon, .forum-desc, .forumdesc, td, li');
+    const ctx = cell ? (cell.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 220) : '';
+    out.push({ href: el.href, text, ctx,
+      last: !!el.closest("[class*=lastpost], [class*=last-post], .tcr, .news-item, [class*=news]"),
+      closed: !!(row && row.querySelector('.closedatafield, [class*=closed], .iclosed')),
+      page: /^\d+$/.test(text) || /[?&]p=\d+/.test(el.href) && /^\d+$/.test(text) });
+  }
+  return out;
+}
+
+// Блоки кода в первом сообщении темы (то, что форум показывает как «Код:»). Ничего не цитируем: текст берётся прямо со страницы.
+export function readCodeBlocks(a) {
+  const post = document.querySelector(a.firstPostSel);
+  if (!post) return { noPost: true, blocks: [], diag: { title: document.title, url: location.href, ready: document.readyState } };
+  const seen = new Set(); const blocks = [];
+  const diag = { title: document.title, url: location.href, ready: document.readyState, postId: post.id || '', pre: post.querySelectorAll('pre').length };
+  for (const el of post.querySelectorAll(a.codeSel)) {
+    const q = el.closest('.quotebox, .quote-box, blockquote');
+    if ((q && !q.closest('.spoiler-box, [class*=spoiler], .hide-box')) || el.closest('.sig, .post-sig')) continue;   // спойлер — не цитата: коды в спойлерах берём
+    const text = (el.innerText || el.textContent || '').replace(/\u00a0/g, ' ').trim();
+    if (text && !seen.has(text)) { seen.add(text); blocks.push(text); }
+  }
+  return { noPost: false, blocks, diag };
+}
+
+// Ссылка «Цитировать» первого поста на странице.
+export function firstQuoteHref(a) {
+  const el = document.querySelector(a.quoteSel);
+  return el ? el.href : null;
+}
+
+export function readField(a) {
+  const el = document.querySelector(a.sel);
+  return el ? el.value : null;
+}
