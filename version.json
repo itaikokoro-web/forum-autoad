@@ -1,5 +1,5 @@
 {
-  "version": "1.19.9",
-  "notes": "реклама публикуется ТОЛЬКО в рекламных темах: темы партнёрства («Заключение партнёрства», «Наши партнёры», союзы, сотрудничество) бот не трогает никогда",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.9/forum_autoad_ext.zip"
+  "version": "1.19.10",
+  "notes": "прогон больше не обрывается на 100 форумах: обрабатываются все партнёры в очереди",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.10/forum_autoad_ext.zip"
 }
