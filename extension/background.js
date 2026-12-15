@@ -323,7 +323,15 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
     let n = 0, okN = 0, badN = 0;
     if (scope !== 'jobs') {   // ход прогона для журнала: сколько нужно, сколько сделано
       const c0 = await getConfig(), h0 = await getHistory(), r0 = await getRuntime(), t0 = Date.now();
-      const due = (c0.exchange.partners || []).filter((p) => !activeFlag(r0, p.id, t0) && !(((dry ? {} : r0.blockedUntil) || {})[hostOf(p.url)] > t0) && dueExchange(c0, p, h0, t0, 0, { ignoreDaily: count > 0 }) === null).length;
+      // кто пойдёт в прогон, а кто нет и почему — пишем в журнал, чтобы число было понятно
+      const why = {}; let due = 0;
+      for (const p of (c0.exchange.partners || [])) {
+        const fl = activeFlag(r0, p.id, t0);
+        const r = fl ? 'помечен «' + fl.label + '»' : (!dry && (r0.blockedUntil || {})[hostOf(p.url)] > t0) ? 'на паузе (капча или антифлуд)' : dueExchange(c0, p, h0, t0, 0, { ignoreDaily: count > 0, ignorePauses: dry });
+        if (r === null) due++; else why[r] = (why[r] || 0) + 1;
+      }
+      const tot = (c0.exchange.partners || []).length;
+      if (due < tot) await addLog(`Партнёров ${tot}, в прогон идут ${due}. Не идут: ` + Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} — ${v}`).join('; ') + '. Пометки можно снять кнопкой «Вернуть всех в работу» во вкладке «Партнёры».');
       await patchRuntime({ run: { active: true, dry: !!dry, startedAt: t0, target: count ? Math.min(count, due) : Math.min(due, c0.settings.maxExchangesPerDay || due), want: count || 0, due, ok: 0, bad: 0, current: '' } });
     }
     const runUpd = async (p) => { const r = await getRuntime(); if (r.run) await patchRuntime({ run: { ...r.run, ...p } }); };   // okN - сколько обменов этого прогона удалось (для «сделать N штук»)
@@ -352,7 +360,7 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
         if (cfg.settings.captchaMode === 'wait') ahead = Math.min(ahead, 1);   // чтобы не звать вас к нескольким капчам сразу
         while (pipe.length < ahead + 1) {
           if (count && okN + pipe.length >= count) break;
-          const p = pickExchange(cfg, hist, rtx, now, { ignoreHours: true, exclude: tried, pending: pipe.length, ignoreDaily: count > 0 });
+          const p = pickExchange(cfg, hist, rtx, now, { ignoreHours: true, exclude: tried, pending: pipe.length, ignoreDaily: count > 0, ignorePauses: !!dry });
           if (!p) break;
           tried.add(p.id); await startPrep(p, cfg, rt);
         }
@@ -395,7 +403,7 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
           for (const p of ps) {
             const blocked = (rt.blockedUntil || {})[hostOf(p.url)] > now;
             const fl = activeFlag(rt, p.id, now); if (fl) { by['пропускается: ' + fl.label] = (by['пропускается: ' + fl.label] || 0) + 1; continue; }
-            const r = dry ? dueExchange(cfg, p, hist, now, 0, { ignoreDaily: count > 0 }) : (blocked ? 'на паузе (капча или антифлуд)' : dueExchange(cfg, p, hist, now, 0, { ignoreDaily: count > 0 }));
+            const r = dry ? dueExchange(cfg, p, hist, now, 0, { ignoreDaily: count > 0, ignorePauses: true }) : (blocked ? 'на паузе (капча или антифлуд)' : dueExchange(cfg, p, hist, now, 0, { ignoreDaily: count > 0 }));
             if (r) by[r] = (by[r] || 0) + 1;
           }
           const lim = cfg.settings.maxExchangesPerDay || 6;
