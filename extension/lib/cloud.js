@@ -1,0 +1,100 @@
+// Связь с админ-кабинетом (Supabase). Передаётся: случайный ID установки, название и адрес «Нашего форума»,
+// версия, число партнёров, итоги прогонов и неудачи по форумам (адрес + причина). Логины и пароли НЕ передаются.
+import { getConfig, getRuntime, patchRuntime, addLog } from './store.js';
+
+export const CLOUD = {
+  url: 'https://efzuddzuvuwdchppjtxu.supabase.co',
+  key: 'sb_publishable_FMUFwvVzJfWDDOI0Oh-gTg_EBrNaccq',   // публичный ключ (его можно показывать; секретный ключ здесь не хранится)
+};
+const on = () => !!(CLOUD.url && CLOUD.key);
+
+const rand = (n) => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map((b) => b.toString(16).padStart(2, '0')).join(''); };
+export async function identity() {
+  const r = await getRuntime();
+  if (r.cloudId && r.cloudSecret) return { id: r.cloudId, secret: r.cloudSecret };
+  const id = crypto.randomUUID(); const secret = rand(24);
+  await patchRuntime({ cloudId: id, cloudSecret: secret });
+  return { id, secret };
+}
+
+async function rpc(fn, body) {
+  const r = await fetch(`${CLOUD.url.replace(/\/+$/, '')}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { apikey: CLOUD.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
+  });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`кабинет ответил ${r.status}: ${t.slice(0, 160)}`);
+  return t ? JSON.parse(t) : null;
+}
+
+// Отметка «на связи»: получаем статус доступа, тариф, объявления и общие настройки (правки каталога).
+export async function cloudPing() {
+  const { id, secret } = await identity();   // ID создаём сразу: он нужен и без кабинета (показывается в «Ещё»)
+  if (!on()) return null;
+  try {
+    const cfg = await getConfig(); const our = cfg.exchange.our || {};
+    const res = await rpc('ext_ping', { p_id: id, p_secret: secret, p_version: chrome.runtime.getManifest().version,
+      p_forum_name: our.name || '', p_forum_url: our.url || '', p_partners: (cfg.exchange.partners || []).length });
+    await patchRuntime({ cloud: { ...res, ts: Date.now() } });
+    return res;
+  } catch (e) {
+    const r = await getRuntime();
+    await patchRuntime({ cloud: { ...(r.cloud || {}), error: String(e?.message || e), errTs: Date.now() } });
+    return null;
+  }
+}
+
+// Итоги прогона (без логинов, паролей и текстов реклам)
+export async function cloudReport({ dry, ok, bad, ms, partners, failures }) {
+  if (!on()) return;
+  try {
+    const { id, secret } = await identity();
+    await rpc('ext_report', { p_id: id, p_secret: secret, p_dry: !!dry, p_ok: ok | 0, p_bad: bad | 0, p_ms: Math.round(ms || 0),
+      p_partners: partners | 0, p_failures: (failures || []).slice(0, 300) });
+  } catch { /* кабинет недоступен — работе бота это не мешает */ }
+}
+
+// Можно ли работать: доступ не отозван, а если включена обязательная подписка — она оплачена.
+// Если кабинет недоступен, работаем по последнему известному ответу.
+export async function cloudAllowed() {
+  const c = (await getRuntime()).cloud;
+  if (!c) return { ok: true };
+  if (c.status === 'blocked') return { ok: false, why: 'доступ к боту отключён' + (c.block_reason ? `: ${c.block_reason}` : '') };
+  const need = c.settings && c.settings.require_plan === true;
+  if (need) {
+    const paid = c.plan && c.plan !== 'free' && (!c.paid_until || new Date(c.paid_until).getTime() > Date.now());
+    if (!paid) return { ok: false, why: 'нужна подписка: оплатите её и сообщите свой ID из «Ещё» → «Аккаунт»' };
+  }
+  return { ok: true };
+}
+
+export async function cloudGate(log = addLog) {
+  const a = await cloudAllowed();
+  if (!a.ok) await log(`Бот не запущен — ${a.why}.`, 'bad');
+  return a.ok;
+}
+
+// Правки каталога из кабинета: hide — скрыть адреса, add — новые форумы, edit — поправить поля по адресу
+export function applyCatalogPatch(list, patch) {
+  if (!patch || typeof patch !== 'object') return list;
+  const host = (u) => { try { return new URL(/^https?:/.test(u) ? u : 'https://' + u).host.replace(/^www\./, '').toLowerCase(); } catch { return String(u || '').toLowerCase(); } };
+  const hosts = (i) => [i.url, ...String(i.alt || '').split(/\s+/).filter(Boolean)].map(host);
+  const hide = new Set((patch.hide || []).map(host));
+  const edit = {}; for (const [k, v] of Object.entries(patch.edit || {})) edit[host(k)] = v;
+  const out = [];
+  for (const i of list) {
+    const hs = hosts(i);
+    if (hs.some((h) => hide.has(h))) continue;
+    const e = hs.map((h) => edit[h]).find(Boolean);
+    out.push(e ? { ...i, ...e, id: i.id } : i);
+  }
+  const have = new Set(out.flatMap(hosts));
+  let n = 0;
+  for (const a of (patch.add || [])) {
+    if (!a || !a.url || !a.name || have.has(host(a.url))) continue;
+    out.push({ genre: 'другое', tags: [], status: 'активный', graphics: 'не указано', org: 'не указано', alt: '', pr: { raw: '' }, rules: '', wins: '', comment: '', ...a, id: 'cab' + (++n) + '_' + host(a.url) });
+    have.add(host(a.url));
+  }
+  return out;
+}
