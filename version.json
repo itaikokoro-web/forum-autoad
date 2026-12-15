@@ -1,5 +1,5 @@
 {
-  "version": "1.19.6",
-  "notes": "сброс запомненного теперь срабатывает при каждом запуске расширения, а не только при установке обновления",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.6/forum_autoad_ext.zip"
+  "version": "1.19.7",
+  "notes": "во вкладке «Партнёры» кнопка «Удалить всех партнёров» (с двойным подтверждением)",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.7/forum_autoad_ext.zip"
 }
