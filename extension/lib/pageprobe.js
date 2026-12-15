@@ -119,14 +119,33 @@ export function probeSession(a) {
     /just a moment|checking your browser|attention required/.test((document.title || '').toLowerCase());
   const logout = document.querySelector(a.loginProbe);
   const boxes = [...document.querySelectorAll(a.userBox)];
-  const text = (boxes.length ? boxes.map((b) => b.innerText).join('\n') : (document.body ? document.body.innerText : '').slice(0, 1500)).toLowerCase();
   return {
     url: location.href, captcha, loggedIn: !!logout, logoutHref: logout ? logout.href : null,
     hasLoginForm: [...document.querySelectorAll(a.loginForm)].some((el) => !el.closest('#PRlogin, .prlogin-form, [id*=quick_login], .modal') && el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden'),
-    selfNick: (() => { const l = boxes.map((b) => b.querySelector("a[href*='profile.php']")).find(Boolean); return l ? (l.textContent || '').trim() : ''; })(),
-    nickFound: [a.nick, a.nick2].filter(Boolean).some((nk) => text.includes(String(nk).toLowerCase()) ||
-      [...document.querySelectorAll("a[href*='profile.php'], a[href*='action=profile'], a[href*='usercp'], a[href*='user']")]
-        .some((l) => (l.textContent || '').trim().toLowerCase() === String(nk).trim().toLowerCase())),
+    selfNick: (() => {
+      // 1) rusff/mybb.ru: в странице есть служебная переменная UserLogin (у гостя пустая) — самый точный источник
+      const js = [...document.scripts].map((x) => x.textContent || '').join('\n');
+      const uid = (js.match(/\bUserID\s*=\s*['"]?(\d+)/) || [])[1];
+      const ul = (js.match(/\bUserLogin\s*=\s*(['"])((?:\\.|(?!\1).)*)\1/) || [])[2];
+      if (ul && uid !== '1') return ul.replace(/\\(.)/g, '$1').trim();
+      // 2) «Вы вошли как …» в блоке пользователя
+      const st = document.querySelector('#pun-status, #brdwelcome, .welcome, #panel .welcome');
+      if (st) { const e = st.querySelector("strong a, a[href*='profile.php'], a[href*='action=profile'], strong"); if (e && !/^(профиль|profile|гость|guest)$/i.test((e.textContent || '').trim())) return (e.textContent || '').trim(); }
+      // 3) первая ссылка на профиль в шапке, кроме пункта меню «Профиль»
+      for (const b of boxes) for (const l of b.querySelectorAll("a[href*='profile.php'], a[href*='action=profile']")) {
+        const tx = (l.textContent || '').trim(); if (tx && !/^(мой\s+)?(профиль|profile)$/i.test(tx)) return tx;
+      }
+      return '';
+    })(),
+    // ник найден: точное совпадение с текстом ссылки на профиль или целым словом в блоке пользователя (не подстрокой: «Реклама» в меню ≠ ник «Реклама»)
+    nickFound: [a.nick, a.nick2].filter(Boolean).some((nk) => {
+      const n = String(nk).trim().toLowerCase(); if (!n) return false;
+      const esc = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const stat = [...document.querySelectorAll('#pun-status, #brdwelcome, .welcome')].map((b) => b.innerText || '').join('\n').toLowerCase();
+      const inBox = !!stat && new RegExp('(^|[^0-9a-zа-яё_])' + esc + '([^0-9a-zа-яё_]|$)', 'i').test(stat);
+      return inBox || [...document.querySelectorAll("a[href*='profile.php'], a[href*='action=profile'], a[href*='usercp'], a[href*='user']")]
+        .some((l) => (l.textContent || '').trim().toLowerCase() === n);
+    }),
     title: document.title,
   };
 }

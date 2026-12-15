@@ -55,13 +55,47 @@ async function waitCaptcha(t, probeArgs, cfg, who, log) {
   return false;
 }
 
+// «Вошли тем аккаунтом, что нужен»: если форум показывает ник текущего аккаунта, сверяем его точно с ником/логином
+// из карточки (или с ником, под которым форум пускает по кнопке PR-входа). Чужой аккаунт (например, личный,
+// под которым браузер уже был залогинен) не подходит, даже если проверка ника в настройках выключена.
+const sameNick = (a, b) => !!a && !!b && String(a).trim().replace(/\s+/g, ' ').toLowerCase() === String(b).trim().replace(/\s+/g, ' ').toLowerCase();
+function makeGood(who, learned, verify) {
+  return (s) => {
+    if (!s.loggedIn) return false;
+    const want = [who.nick, learned].filter(Boolean);
+    if (s.selfNick) return want.some((n) => sameNick(n, s.selfNick));   // ник нужного аккаунта ещё не знаем — сначала войдём через PR-вход и запомним его
+    return !verify || !who.nick || s.nickFound;
+  };
+}
+
+// Выйти из текущего аккаунта на форуме: по ссылке «Выход», а если не помогло — удалить куки сессии этого сайта
+async function forceLogout(t, base, probeArgs, s, log, why) {
+  const host = new URL(base).host;
+  await log(`    ${why}: выхожу из аккаунта${s.selfNick ? ' «' + s.selfNick + '»' : ''}.`);
+  if (s.logoutHref) { try { await t.open(s.logoutHref); } catch {} }
+  await t.open(base + '/'); let r = await t.run(probeSession, probeArgs);
+  if (!r.loggedIn) return r;
+  if (chrome.cookies) {
+    const own = (c) => { const d = c.domain.replace(/^\./, ''); return d === host || d.endsWith('.' + host); };
+    let list = []; try { list = await chrome.cookies.getAll({ url: base + '/' }); } catch {}
+    for (const pass of [list.filter(own), list.filter((c) => !own(c))]) {
+      for (const c of pass) { try { await chrome.cookies.remove({ url: (c.secure ? 'https://' : 'http://') + c.domain.replace(/^\./, '') + c.path, name: c.name, storeId: c.storeId }); } catch {} }
+      if (!pass.length) continue;
+      await t.open(base + '/'); r = await t.run(probeSession, probeArgs);
+      if (!r.loggedIn) { await log('    вышел (сбросил куки входа этого форума).'); return r; }
+    }
+  }
+  await log('    выйти из аккаунта не получилось.', 'warn');
+  return r;
+}
+
 // Условия «вошли как надо» для openReply
 export async function sessionCheck(who, eng, cfg) {
   const base = who.url.replace(/\/+$/, ''); const host = new URL(base).host;
   const learned = ((await getRuntime()).prNicks || {})[host] || '';
   const probeArgs = { captchaSel: CAPTCHA_SEL, loginProbe: eng.loginProbe, loginForm: eng.loginForm, userBox: eng.userBox, nick: who.nick, nick2: learned };
   const verify = cfg.settings.verifyNick !== false && !!who.nick;
-  return { probeSession, probeArgs, good: (s) => s.loggedIn && (!verify || s.nickFound) };
+  return { probeSession, probeArgs, good: makeGood(who, learned, verify) };
 }
 
 // null - вошли как надо; иначе { status, error }
@@ -71,21 +105,22 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
   const learned = ((await getRuntime()).prNicks || {})[host] || '';   // ник, под которым форум входит по кнопке PR-входа
   const probeArgs = { captchaSel: CAPTCHA_SEL, loginProbe: eng.loginProbe, loginForm: eng.loginForm, userBox: eng.userBox, nick: who.nick, nick2: learned };
   const verify = cfg.settings.verifyNick !== false && !!who.nick;
-  const good = (s) => s.loggedIn && (!verify || s.nickFound);
+  let good = makeGood(who, learned, verify);
   await t.open(base + '/');
   let s = await t.run(probeSession, probeArgs);
   if (s.captcha) {
     if (!(await waitCaptcha(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: `защита от ботов на «${who.name}»: проверку не прошли` };
     await t.open(base + '/'); s = await t.run(probeSession, probeArgs);
   }
-  if (good(s)) return null;
-  // 1) Кнопка «PR-вход» на форуме: сама входит под PR-аккаунтом, пароль не нужен
+  if (good(s)) { if (s.selfNick) await log(`«${who.name}»: уже вошёл как ${s.selfNick}.`); return null; }
+  // 1) Кнопка «PR-вход» на форуме: сама входит под PR-аккаунтом, пароль не нужен.
+  //    Если в карточке указан пароль — входим именно этими логином и паролем, кнопку не трогаем.
   const prRe = cfg.settings.prLoginText || DEFAULT_CONFIG.settings.prLoginText;
-  if (s.loggedIn && s.logoutHref && !good(s)) {
-    await log(`«${who.name}»: выхожу из другого аккаунта, чтобы войти через PR-вход.`);
-    await t.open(s.logoutHref); await t.open(base + '/');
+  if (!who.password && s.loggedIn) {
+    s = await forceLogout(t, base, probeArgs, s, log, `«${who.name}»: браузер вошёл под другим аккаунтом, нужен PR-вход`);
+    if (s.loggedIn) return { status: 'login_failed', error: `на «${who.name}» браузер вошёл под аккаунтом «${s.selfNick || '?'}», а выйти из него не получилось — выйдите вручную или используйте отдельный профиль Chrome` };
   }
-  for (const page of ['/', eng.loginPath]) {
+  for (const page of (who.password ? [] : ['/', eng.loginPath])) {
     if (page !== '/') await t.open(base + page);
     let btn = null; try { btn = await t.run(findPrButton, { re: prRe, custom: who.prButton }); } catch {}
     if (!btn) { await sleep(1500); try { btn = await t.run(findPrButton, { re: prRe, custom: who.prButton }); } catch {} }   // меню могло дорисоваться скриптом
@@ -102,7 +137,7 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
     if (ok) s = ok;
     else { await t.open(base + '/'); s = await t.run(probeSession, probeArgs); }
     if (s.loggedIn) {
-      if (s.selfNick) { const rt = await getRuntime(); await patchRuntime({ prNicks: { ...(rt.prNicks || {}), [host]: s.selfNick } }); }
+      if (s.selfNick) { const rt = await getRuntime(); await patchRuntime({ prNicks: { ...(rt.prNicks || {}), [host]: s.selfNick } }); good = makeGood(who, s.selfNick, verify); }
       await log(`«${who.name}»: вошёл через PR-вход${s.selfNick ? ' как ' + s.selfNick : ''}.`); return null;
     }  // ник тут не сверяем: кнопка сама входит под нужным аккаунтом
     await log(`    после PR-входа: вошли=${s.loggedIn}, ник «${who.nick}» в шапке=${s.nickFound}`, 'warn');
@@ -121,12 +156,13 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
     }
     if (!cr) return { status: 'login_failed', noPr: true, error: `на «${who.name}» нет PR-входа: нет кнопки PR-входа, логин и пароль PR-аккаунта на форуме не опубликованы и в карточке не указаны — форум пропускается` };
     who = { ...who, nick: cr.login, password: cr.pass, _published: true };
-    probeArgs.nick = cr.login;
+    probeArgs.nick = cr.login; good = makeGood(who, learned, verify);
     await t.open(base + '/'); s = await t.run(probeSession, probeArgs);
+    if (good(s)) return null;
   }
-  if (s.loggedIn && s.logoutHref) {
-    await log(`«${who.name}»: выхожу из другого аккаунта, чтобы войти как ${who.nick}.`);
-    await t.open(s.logoutHref);
+  if (s.loggedIn) {
+    s = await forceLogout(t, base, probeArgs, s, log, `«${who.name}»: браузер вошёл под другим аккаунтом, а нужен «${who.nick}»`);
+    if (s.loggedIn) return { status: 'login_failed', error: `на «${who.name}» браузер вошёл под аккаунтом «${s.selfNick || '?'}», а выйти из него не получилось — выйдите вручную или используйте отдельный профиль Chrome` };
   }
   await t.open(base + eng.loginPath);
   const filled = await t.run(fillLogin, { userSel: eng.loginUser, passSel: eng.loginPass, user: who.nick, pass: who.password });
@@ -149,13 +185,13 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
     if (!(await waitCaptcha(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: `капча после входа на «${who.name}»: проверку не прошли` };
     await t.open(base + '/'); s = await t.run(probeSession, probeArgs);
   }
-  if (good(s) || (who._published && s.loggedIn)) { await log(`«${who.name}»: вошёл как ${who.nick}.`); return null; }
+  if (good(s) || (who._published && s.loggedIn && !s.selfNick)) { await log(`«${who.name}»: вошёл как ${s.selfNick || who.nick}.`); return null; }
   if (who._published) {
     const all = (await getRuntime()).prCreds || {}; delete all[host]; await patchRuntime({ prCreds: { ...all, [host]: { none: true, ts: Date.now() } } });
     return { status: 'login_failed', noPr: true, error: `на «${who.name}» нет рабочего PR-входа: кнопки нет, а опубликованные логин «${who.nick}» и пароль не подошли — форум пропускается` };
   }
   await log(`    диагностика входа: вошли=${s.loggedIn}, ник в шапке=${s.nickFound}, форма входа на главной=${s.hasLoginForm}, страница «${s.title}»`, 'warn');
-  return { status: 'login_failed', error: `не удалось войти на «${who.name}» как «${who.nick}»: проверьте ник и пароль${s.loggedIn ? ' (вход есть, но ник не найден в шапке — можно отключить проверку ника в настройках)' : ''}` };
+  return { status: 'login_failed', error: `не удалось войти на «${who.name}» как «${who.nick}»: ${s.loggedIn && s.selfNick ? 'форум пустил под аккаунтом «' + s.selfNick + '» — проверьте логин в карточке' : 'проверьте логин и пароль'}${s.loggedIn && !s.selfNick ? ' (вход есть, но ник не найден в шапке — можно отключить проверку ника в настройках)' : ''}` };
 }
 
 async function findPublishedCreds(t, base, eng, pages) {
