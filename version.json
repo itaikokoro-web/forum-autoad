@@ -1,5 +1,5 @@
 {
-  "version": "1.17.0",
-  "notes": "проверка рекламного кода (без баннерообмена и анкет), полоса прогресса в журнале, автоудаление неподходящих партнёров с пометкой в каталоге, капча — открывается вкладка",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.17.0/forum_autoad_ext.zip"
+  "version": "1.18.0",
+  "notes": "PR-вход вместо «Читать», кнопки в свёрнутом меню и PrLogin, коды в спойлерах, ссылки на сообщение (pid), «ваша + наша реклама», «ваши объявления», без «поиска партнёров для игры»",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.18.0/forum_autoad_ext.zip"
 }
