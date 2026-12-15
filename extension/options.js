@@ -51,11 +51,11 @@ const avatar = (name) => { const e = document.createElement('div'); e.className 
 $('exDelAll').onclick = async () => {
   const n = cfg.exchange.partners.length;
   if (!n) { alert('Список партнёров уже пуст.'); return; }
-  if (!confirm(`Удалить всех партнёров (${n})? Их логины и пароли тоже сотрутся. Историю отправок это не затрагивает.`)) return;
+  if (!confirm(`Удалить всех партнёров (${n})? Их логины и пароли тоже сотрутся. История отправок и отметки «не подходит» в каталоге сохранятся.`)) return;
   if (!confirm('Точно удалить? Потом можно добавить нужных заново из «Каталога форумов».')) return;
   cfg.exchange.partners = [];
   await save();
-  await patchRuntime({ partnerFlags: {}, exchangeState: {}, discovered: {}, adCache: {}, unfit: {} });
+  await patchRuntime({ partnerFlags: {}, exchangeState: {}, discovered: {}, adCache: {} });   // отметки «не подходит» в каталоге сохраняем: иначе при новом добавлении вернутся заведомо негодные форумы
   renderPartners(); if (catalog) catalog.draw();
 };
 
