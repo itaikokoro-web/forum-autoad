@@ -1,5 +1,5 @@
 {
-  "version": "1.19.2",
-  "notes": "поиск рекламной темы: темы вида «Ваша реклама #12 + правила» и темы с шуточными названиями в разделе «Реклама» (по последнему сообщению на главной); меню форума больше не принимается за темы раздела",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.2/forum_autoad_ext.zip"
+  "version": "1.19.3",
+  "notes": "логин и пароль из «Наш форум» больше не копируются в карточки партнёров; уже скопированные убраны — на форумах партнёров бот входит кнопкой PR-входа",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.3/forum_autoad_ext.zip"
 }
