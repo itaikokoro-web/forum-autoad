@@ -233,7 +233,10 @@ export function readLoginResult() {
 export function collectLinks(a) {
   const re = new RegExp(a.hrefRe);
   const out = [], seen = new Set();
-  for (const el of document.querySelectorAll('a[href]')) {
+  // within: только ссылки из списка тем раздела (без меню и шапки форума, которые повторяются на каждой странице)
+  let scope = [...document.querySelectorAll('a[href]')];
+  if (a.within) { const inList = scope.filter((el) => el.closest(a.within)); if (inList.some((el) => re.test(el.href))) scope = inList; }
+  for (const el of scope) {
     if (!re.test(el.href)) continue;
     const text = (el.textContent || '').trim().replace(/\s+/g, ' ');
     if (!text || seen.has(el.href)) continue;
@@ -243,7 +246,9 @@ export function collectLinks(a) {
     const ctx = cell ? (cell.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 220) : '';
     out.push({ href: el.href, text, ctx,
       last: !!el.closest("[class*=lastpost], [class*=last-post], .tcr, .news-item, [class*=news]"),
-      closed: !!(row && row.querySelector('.closedatafield, [class*=closed], .iclosed')),
+      closed: !!(row && (row.matches('.iclosed, [class*=closed]') || row.querySelector('.closedatafield, [class*=closed], .iclosed'))),
+      // название раздела в той же строке главной: ссылка «последнее сообщение» в строке раздела «Реклама»
+      rowHead: (() => { const tr = el.closest('tr, .forum, li.forum'); const f = tr && tr.querySelector("a[href*='viewforum.php'], a[href*='forumdisplay.php'], a[href*='forum-']"); return f && f !== el ? (f.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80) : ''; })(),
       page: /^\d+$/.test(text) || /[?&]p=\d+/.test(el.href) && /^\d+$/.test(text) });
   }
   return out;

@@ -19,9 +19,16 @@ const KW = [
   [/реклам|листовк|\bads?\b|\badv\b|advert|promo/i, 4],
   [/партн|сотрудничеств/i, 3],
 ];
-// это не сама рекламная тема: правила, архив, заявки, шаблоны
-const BAD = /(поиск\s+партн|партн[её]р\S*\s+для\s+игры|соигрок|заключени|баннерообмен|обмен[а-яё]*\s+баннер|88\s*[xх×]\s*31|кнопк|архив|правил|шаблон|инструкц|как\s+(разместить|сделать)|заявк|статист|обсуждени|отзыв|оффтоп|вопрос)/i;
-export const score = (t) => (BAD.test(t) ? 0 : KW.reduce((m, [re, w]) => (re.test(t) ? Math.max(m, w) : m), 0));
+// это не сама рекламная тема: поиск соигроков, баннерообмен, архив — всегда;
+// правила, шаблоны, заявки и т. п. — только если это главное в названии. «Ваша реклама #12 + правила» — рекламная тема
+// (сильное рекламное слово стоит раньше), а «Правила рекламы» — нет.
+const HARD_BAD = /(поиск\s+партн|партн[её]р\S*\s+для\s+игры|соигрок|заключени|баннерообмен|обмен[а-яё]*\s+баннер|88\s*[xх×]\s*31|кнопк|архив)/i;
+const SOFT_BAD = /(правил|шаблон|инструкц|как\s+(разместить|сделать)|заявк|статист|обсуждени|отзыв|оффтоп|вопрос)/i;
+const kwScore = (t) => KW.reduce((m, [re, w]) => (re.test(t) ? Math.max(m, w) : m), 0);
+const softOk = (t) => { const m = t.match(SOFT_BAD); if (!m) return true; const head = t.slice(0, m.index); return kwScore(head) >= 8 || (kwScore(head) >= 4 && /[#№]\s*\d+|\(\d+\)/.test(head)); };
+const isBad = (t) => HARD_BAD.test(t) || !softOk(t);
+const BAD = { test: isBad };
+export const score = (t) => (isBad(t) ? 0 : kwScore(t));
 const rnd = (a, b) => new Promise((r) => setTimeout(r, a + Math.random() * (b - a)));
 
 async function loginByHuman(t, probeArgs, cfg, who, log) {
@@ -243,6 +250,9 @@ async function discover(t, partner, eng, log) {
       const head = l.ctx.replace(l.text, '').trim().slice(0, 50);
       const c = score(head); if (c >= 4) { sc = c - 1; viaCtx = true; }
     }
+    // «последнее сообщение» в строке рекламного раздела на главной — это активная рекламная тема, как бы она ни называлась
+    // («Ваши м@йлы #78» в разделе «РЕКЛАМА»)
+    if (!sc && l.last && isTopic && l.rowHead && !BAD.test(l.rowHead) && !BAD.test(l.text)) { const f = score(l.rowHead); if (f >= 4) sc = f - 1; }
     if (!sc) continue;
     if (isTopic) {
       const href = topicBase(l.href, eng); if (seen.has(href)) continue; seen.add(href);
@@ -255,7 +265,7 @@ async function discover(t, partner, eng, log) {
   if (forums.length) {
     const best = forums[0];
     await t.open(best.href);
-    const tl = (await t.run(collectLinks, { hrefRe: eng.topicLinkRe.source })).filter((l) => !l.last && !l.page);
+    const tl = (await t.run(collectLinks, { hrefRe: eng.topicLinkRe.source, within: eng.topicList || '.tclcon, .subject_new, .subject_old, [id^=tid_], .topictitle, .topic-title' })).filter((l) => !l.last && !l.page);
     const seenF = new Set(); const ft = [];
     tl.forEach((l, i) => { const u = topicBase(l.href, eng); if (seenF.has(u)) return; seenF.add(u); ft.push({ ...l, href: u, sc: score(l.text), i }); });
     // открытая тема с самым подходящим названием; среди одинаковых — с наибольшим номером («Реклама #8»)
