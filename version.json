@@ -1,5 +1,5 @@
 {
-  "version": "1.19.13",
-  "notes": "в начале прогона журнал пишет, сколько партнёров идёт в работу и почему остальные пропущены; пробный прогон не ждёт пауз после ошибок",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.13/forum_autoad_ext.zip"
+  "version": "1.19.14",
+  "notes": "«Удалить всех партнёров» больше не стирает отметки «не подходит»: при повторном добавлении из каталога негодные форумы (не тот движок, нет PR-входа) не возвращаются",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.14/forum_autoad_ext.zip"
 }
