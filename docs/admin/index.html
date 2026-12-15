@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Автореклама — кабинет</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/jost@5/index.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#f6f3ec;--bg2:#eeeadf;--card:#fbf9f4;--b:#e1dccd;--b2:#c9c3b0;--t:#2b2a27;--mut:#7d7a6b;--ok:#5d8a5a;--okS:#e4ece0;--bad:#b5362a;--badS:#f4e5e0;--warn:#9a7424;--warnS:#f3ead2;
+ --sans:"Jost Variable",Jost,"Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono",Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#1e1d1a;--bg2:#272622;--card:#23221e;--b:#34322c;--b2:#4d4a41;--t:#ebe6d8;--mut:#a09b88;--ok:#9bbd98;--okS:#232b21;--bad:#e8786b;--badS:#35211e;--warn:#d6ae55;--warnS:#322a14}}
+*{box-sizing:border-box}
+body{margin:0;font:300 15px/1.55 var(--sans);color:var(--t);background:var(--bg);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;font-weight:300;letter-spacing:.02em}
+a{color:inherit}
+button{font:400 14px var(--sans);letter-spacing:.02em;padding:8px 18px;border:1px solid var(--b2);background:transparent;color:var(--t);border-radius:0;cursor:pointer}
+button:hover{border-color:var(--t)} button.pri{background:var(--t);color:var(--bg);border-color:var(--t)} button.danger{color:var(--bad)} button.sm{padding:4px 10px;font-size:13px}
+input,select,textarea{font:300 15px var(--sans);color:var(--t);background:transparent;border:0;border-bottom:1px solid var(--b2);padding:7px 2px;width:100%;border-radius:0;outline:none}
+input:focus,select:focus,textarea:focus{border-bottom-color:var(--t)} textarea{border:1px solid var(--b2);padding:10px;font:13px/1.5 var(--mono)}
+label{display:block;margin:14px 0 2px;color:var(--mut);font:400 12.5px var(--sans);letter-spacing:.04em}
+.hint{color:var(--mut);font-size:13px}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+.side{border-right:1px solid var(--b);padding:34px 26px;display:flex;flex-direction:column;gap:30px;position:sticky;top:0;height:100vh}
+.brand b{display:block;font-weight:400;font-size:18px} .brand small{color:var(--mut)}
+nav{display:flex;flex-direction:column;gap:6px} nav button{border:0;text-align:left;padding:8px 0;color:var(--mut);font-size:15px}
+nav button.on{color:var(--t);font-weight:500} nav button:hover{color:var(--t)}
+.side-foot{margin-top:auto;font-size:13px;color:var(--mut)}
+main{padding:40px 48px;max-width:1280px}
+section{display:none} section.on{display:block}
+.page-h{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:26px} .page-h p{margin:6px 0 0;color:var(--mut)}
+.tiles{display:flex;gap:46px;flex-wrap:wrap;margin:0 0 34px}
+.tile b{display:block;font:200 44px/1 var(--sans)} .tile span{color:var(--mut);font-size:13px}
+.card{border:1px solid var(--b);background:var(--card);padding:22px 24px;margin-bottom:22px}
+table{width:100%;border-collapse:collapse} th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--b);vertical-align:top;font-size:14px}
+th{font:400 12.5px var(--sans);letter-spacing:.05em;color:var(--mut);border-bottom:1px solid var(--b2);white-space:nowrap;cursor:pointer;user-select:none}
+tbody tr:hover td{background:var(--bg2)} td small{color:var(--mut);display:block}
+.tag{font:400 12.5px var(--sans);padding:2px 8px;border:1px solid var(--b2);white-space:nowrap}
+.tag.ok{color:var(--ok);border-color:var(--ok)} .tag.bad{color:var(--bad);border-color:var(--bad)} .tag.warn{color:var(--warn);border-color:var(--warn)}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 26px}
+.mono{font-family:var(--mono);font-size:12.5px}
+.chart{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--b2);padding-top:10px}
+.chart div{flex:1;display:flex;flex-direction:column-reverse;min-width:4px} .chart i{display:block;background:var(--ok)} .chart i.b{background:var(--bad);opacity:.75}
+.chart-x{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:6px}
+dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:26px 28px;width:min(560px,92vw)} dialog::backdrop{background:#0006}
+.login{max-width:380px;margin:14vh auto;padding:0 20px} .login h1{font-size:30px;margin-bottom:8px}
+.err{color:var(--bad);margin-top:12px;min-height:20px}
+.toast{position:fixed;right:30px;bottom:30px;background:var(--t);color:var(--bg);padding:12px 20px;opacity:0;transition:.25s;pointer-events:none}.toast.show{opacity:1}
+.empty{color:var(--mut);padding:30px 0;text-align:center}
+@media (max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap}nav{flex-direction:row;flex-wrap:wrap;gap:14px}main{padding:24px}.grid{grid-template-columns:1fr}}
+</style></head><body>
+
+<div id="loginView" class="login" style="display:none">
+ <h1>Кабинет</h1><p class="hint">Автореклама для форумов · вход для администратора</p>
+ <label>Почта администратора</label><input id="lEmail" type="email" autocomplete="username">
+ <div class="bar" style="margin-top:22px"><button class="pri" id="lGo">Прислать ссылку для входа</button></div>
+ <p class="hint" style="margin-top:14px">На почту придёт письмо от Supabase. Откройте ссылку из него в этом же браузере — кабинет откроется сам. Пароль не нужен.</p>
+ <div class="err" id="lErr"></div>
+</div>
+<div id="setupView" class="login" style="display:none"><h1>Кабинет не настроен</h1><p class="hint">В файле страницы не указаны адрес проекта Supabase и публичный ключ.</p></div>
+
+<div id="appView" class="app" style="display:none">
+ <aside class="side">
+  <div class="brand"><b>Автореклама</b><small>кабинет разработчика</small></div>
+  <nav id="nav">
+   <button data-t="users" class="on">Пользователи</button><button data-t="stats">Статистика</button>
+   <button data-t="cat">Каталог</button><button data-t="ann">Объявления</button><button data-t="set">Доступ и подписка</button>
+  </nav>
+  <div class="side-foot"><div id="who"></div><button class="sm" id="logout" style="margin-top:10px">Выйти</button></div>
+ </aside>
+ <main>
+  <section id="s-users" class="on">
+   <div class="page-h"><div><h2>Пользователи</h2><p>Каждая установка расширения. Нажмите на строку, чтобы изменить тариф, доступ или заметку.</p></div>
+    <div class="bar"><input id="uQ" placeholder="поиск: форум, адрес, ID, заметка" style="width:300px"><button id="uReload">Обновить</button></div></div>
+   <div class="tiles" id="uTiles"></div>
+   <div class="card" style="padding:0;overflow:auto"><table><thead><tr>
+    <th data-s="forum_name">Форум</th><th data-s="version">Версия</th><th data-s="last_seen">Был на связи</th><th data-s="partners">Партнёров</th>
+    <th data-s="ok_total">Обменов</th><th data-s="plan">Тариф</th><th data-s="status">Доступ</th></tr></thead><tbody id="uBody"></tbody></table></div>
+  </section>
+
+  <section id="s-stats">
+   <div class="page-h"><div><h2>Статистика</h2><p>Настоящие прогоны всех пользователей (пробные — отдельно), неудачи по форумам.</p></div>
+    <div class="bar"><select id="sDays" style="width:auto"><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option></select><button id="sReload">Обновить</button></div></div>
+   <div class="tiles" id="sTiles"></div>
+   <div class="card"><b>Обмены по дням</b> <span class="hint">· зелёный — удачные, красный — неудачи</span><div class="chart" id="sChart"></div><div class="chart-x" id="sChartX"></div></div>
+   <div class="card" style="padding:0;overflow:auto"><div style="padding:18px 24px 6px"><b>Где чаще всего неудачи</b> <span class="hint">· по форумам и причинам</span></div>
+    <table><thead><tr><th>Форум</th><th>Причина</th><th>Сколько раз</th><th>У скольких пользователей</th><th></th></tr></thead><tbody id="fBody"></tbody></table></div>
+  </section>
+
+  <section id="s-cat">
+   <div class="page-h"><div><h2>Каталог</h2><p>Правки поверх каталога, встроенного в расширение. Пользователи получают их в течение нескольких часов, без новой версии.</p></div>
+    <div class="bar"><button class="pri" id="cSave">Сохранить</button></div></div>
+   <div class="card"><b>Скрыть форумы</b><p class="hint">Адреса по одному в строке (например, deadforum.rusff.me). Они исчезнут из каталога у всех.</p><textarea id="cHide" rows="6"></textarea></div>
+   <div class="card"><b>Добавить форумы</b>
+    <div class="grid"><div><label>Название</label><input id="cName"></div><div><label>Адрес</label><input id="cUrl" placeholder="https://forum.rusff.me"></div>
+     <div><label>Жанр</label><input id="cGenre" placeholder="фэнтези, мистика…"></div><div><label>Комментарий</label><input id="cComment"></div></div>
+    <div class="bar" style="margin-top:16px"><button id="cAdd">Добавить в список</button></div>
+    <table style="margin-top:14px"><tbody id="cAdded"></tbody></table></div>
+   <details class="card"><summary><b>Правка полей (для опытных)</b></summary><p class="hint">JSON: адрес форума → поля, которые нужно заменить. Например: {"amantes.rusff.me": {"genre": "мистика", "comment": "лучший PR"}}</p><textarea id="cEdit" rows="8"></textarea></details>
+  </section>
+
+  <section id="s-ann">
+   <div class="page-h"><div><h2>Объявления</h2><p>Показываются в расширении сверху страницы настроек, пока пользователь не нажмёт «Понятно».</p></div></div>
+   <div class="card"><label>Текст объявления</label><textarea id="aText" rows="3" style="font-family:var(--sans);font-size:15px"></textarea>
+    <div class="grid"><div><label>Важность</label><select id="aLevel"><option value="info">обычное</option><option value="warn">важное</option><option value="bad">срочное</option></select></div>
+     <div><label>Кому</label><select id="aTarget"><option value="all">всем</option></select></div></div>
+    <div class="bar" style="margin-top:18px"><button class="pri" id="aAdd">Опубликовать</button></div></div>
+   <div class="card" style="padding:0"><table><tbody id="aBody"></tbody></table></div>
+  </section>
+
+  <section id="s-set">
+   <div class="page-h"><div><h2>Доступ и подписка</h2><p>Общие правила для всех установок.</p></div></div>
+   <div class="card"><b>Только по подписке</b>
+    <p class="hint">Если включить, бот будет работать только у тех, у кого в «Пользователях» стоит платный тариф и «оплачено до» не истекло (или не указано). У остальных расширение покажет «нужна подписка» и свой ID для оплаты.</p>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:15px"><input type="checkbox" id="setPlan" style="width:auto"> требовать подписку</label>
+    <div class="bar" style="margin-top:16px"><button class="pri" id="setSave">Сохранить</button></div></div>
+   <div class="card"><b>Как отключить пользователя</b><p class="hint">В «Пользователях» откройте строку и выберите «Доступ: отключён». Расширение перестанет запускать прогоны при следующей связи с кабинетом (обычно в течение 3 часов или сразу при нажатии «Сделать обмены»).</p></div>
+  </section>
+ </main>
+</div>
+
+<dialog id="uDlg"><form method="dialog" id="uForm">
+ <h3 id="dTitle" style="font-size:22px"></h3><div class="hint mono" id="dId" style="margin-top:6px;user-select:all"></div><div class="hint" id="dMeta" style="margin-top:6px"></div>
+ <div class="grid"><div><label>Тариф</label><select id="dPlan"><option value="free">бесплатный</option><option value="basic">базовый</option><option value="pro">pro</option></select></div>
+  <div><label>Оплачено до</label><input type="date" id="dPaid"></div>
+  <div><label>Доступ</label><select id="dStatus"><option value="active">включён</option><option value="blocked">отключён</option></select></div>
+  <div><label>Причина отключения (увидит пользователь)</label><input id="dReason"></div></div>
+ <label>Заметка (видите только вы)</label><textarea id="dNote" rows="2" style="font-family:var(--sans);font-size:14px"></textarea>
+ <div class="bar" style="margin-top:20px;justify-content:space-between"><div class="bar"><button class="pri" value="save" id="dSave">Сохранить</button><button value="cancel" formnovalidate>Отмена</button></div><button class="danger sm" id="dDel" type="button">Удалить запись</button></div>
+</form></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== настройки проекта: адрес Supabase и ПУБЛИЧНЫЙ (anon) ключ. Секретный service_role ключ сюда НЕ вставлять.
+const CONFIG = { url: 'https://efzuddzuvuwdchppjtxu.supabase.co', key: 'sb_publishable_FMUFwvVzJfWDDOI0Oh-gTg_EBrNaccq' };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDT = (d) => d ? new Date(d).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const ago = (d) => { if (!d) return '—'; const m = (Date.now() - new Date(d)) / 60000; if (m < 60) return Math.max(1, Math.round(m)) + ' мин назад'; if (m < 1440) return Math.round(m / 60) + ' ч назад'; return Math.round(m / 1440) + ' дн назад'; };
+let tt; const toast = (t) => { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('show'), 3000); };
+const PLAN = { free: 'бесплатный', basic: 'базовый', pro: 'pro' };
+
+if (!CONFIG.url || !CONFIG.key) { $('setupView').style.display = ''; throw new Error('no config'); }
+const sb = supabase.createClient(CONFIG.url, CONFIG.key);
+const must = ({ data, error }) => { if (error) { toast('Ошибка: ' + error.message); throw error; } return data; };
+
+// ---------- вход
+async function boot() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { $('loginView').style.display = ''; $('appView').style.display = 'none'; return; }
+  const ok = await sb.rpc('is_admin');
+  if (ok.error || !ok.data) { await sb.auth.signOut(); $('loginView').style.display = ''; $('lErr').textContent = 'У этой почты нет доступа к кабинету (её нет в таблице admins).'; return; }
+  $('loginView').style.display = 'none'; $('appView').style.display = ''; $('who').textContent = data.session.user.email;
+  loadUsers();
+}
+$('lGo').onclick = async () => {
+  $('lErr').textContent = ''; const email = $('lEmail').value.trim(); if (!email) { $('lErr').textContent = 'Введите почту'; return; }
+  $('lGo').disabled = true;
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+  $('lGo').disabled = false;
+  if (error) { $('lErr').textContent = 'Не удалось отправить письмо: ' + error.message; return; }
+  $('lErr').style.color = 'var(--ok)'; $('lErr').textContent = 'Письмо отправлено на ' + email + '. Откройте ссылку из него.';
+};
+$('lEmail').onkeydown = (e) => { if (e.key === 'Enter') $('lGo').click(); };
+$('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+document.querySelectorAll('#nav button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === 's-' + b.dataset.t));
+  ({ users: loadUsers, stats: loadStats, cat: loadCat, ann: loadAnn, set: loadSet })[b.dataset.t]();
+});
+
+// ---------- пользователи
+let users = [], sortK = 'last_seen', sortDir = -1;
+async function loadUsers() {
+  users = must(await sb.from('installs').select('id,forum_name,forum_url,version,partners,created_at,last_seen,status,block_reason,plan,paid_until,note,runs_total,ok_total,bad_total').order('last_seen', { ascending: false }).limit(5000));
+  const now = Date.now(), d = 86400e3;
+  const act7 = users.filter((u) => now - new Date(u.last_seen) < 7 * d).length;
+  const paid = users.filter((u) => u.plan !== 'free' && (!u.paid_until || new Date(u.paid_until) > now)).length;
+  $('uTiles').innerHTML = [[users.length, 'всего установок'], [act7, 'были на связи за 7 дней'], [paid, 'с действующей подпиской'], [users.filter((u) => u.status === 'blocked').length, 'отключено']]
+    .map(([n, t]) => `<div class="tile"><b>${n}</b><span>${t}</span></div>`).join('');
+  drawUsers();
+}
+function drawUsers() {
+  const q = $('uQ').value.trim().toLowerCase();
+  const list = users.filter((u) => !q || [u.forum_name, u.forum_url, u.id, u.note].join(' ').toLowerCase().includes(q))
+    .sort((a, b) => { const x = a[sortK] ?? '', y = b[sortK] ?? ''; return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+  $('uBody').innerHTML = list.length ? list.map((u) => {
+    const exp = u.plan !== 'free' && u.paid_until && new Date(u.paid_until) < Date.now();
+    return `<tr data-id="${u.id}" style="cursor:pointer">
+    <td><b style="font-weight:500">${esc(u.forum_name || 'без названия')}</b><small>${u.forum_url ? `<a href="${esc(u.forum_url)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()">${esc(u.forum_url.replace(/^https?:\/\//, ''))}</a>` : '«Наш форум» не заполнен'}</small><small class="mono">${u.id.slice(0, 8)}</small>${u.note ? `<small>✎ ${esc(u.note)}</small>` : ''}</td>
+    <td>${esc(u.version || '—')}</td><td>${ago(u.last_seen)}<small>с ${fmtDT(u.created_at).slice(0, 8)}</small></td><td>${u.partners ?? '—'}</td>
+    <td>${u.ok_total}<small>неудач ${u.bad_total} · прогонов ${u.runs_total}</small></td>
+    <td><span class="tag ${u.plan !== 'free' ? (exp ? 'warn' : 'ok') : ''}">${esc(PLAN[u.plan] || u.plan)}</span>${u.paid_until ? `<small>${exp ? 'истекло' : 'до'} ${new Date(u.paid_until).toLocaleDateString('ru-RU')}</small>` : ''}</td>
+    <td>${u.status === 'blocked' ? `<span class="tag bad">отключён</span>${u.block_reason ? `<small>${esc(u.block_reason)}</small>` : ''}` : '<span class="tag ok">включён</span>'}</td></tr>`; }).join('')
+    : '<tr><td colspan="7" class="empty">Пока никого. Пользователи появятся, когда их расширение обновится и выйдет на связь.</td></tr>';
+  $('uBody').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => openUser(tr.dataset.id));
+}
+$('uQ').oninput = drawUsers; $('uReload').onclick = loadUsers;
+document.querySelectorAll('#s-users th[data-s]').forEach((th) => th.onclick = () => { if (sortK === th.dataset.s) sortDir *= -1; else { sortK = th.dataset.s; sortDir = -1; } drawUsers(); });
+
+let cur = null;
+function openUser(id) {
+  cur = users.find((u) => u.id === id); if (!cur) return;
+  $('dTitle').textContent = cur.forum_name || 'без названия'; $('dId').textContent = cur.id;
+  $('dMeta').textContent = `${cur.forum_url || '—'} · версия ${cur.version || '—'} · на связи ${ago(cur.last_seen)}`;
+  if (![...$('dPlan').options].some((o) => o.value === cur.plan)) $('dPlan').add(new Option(cur.plan, cur.plan));
+  $('dPlan').value = cur.plan; $('dPaid').value = cur.paid_until ? cur.paid_until.slice(0, 10) : '';
+  $('dStatus').value = cur.status; $('dReason').value = cur.block_reason || ''; $('dNote').value = cur.note || '';
+  $('uDlg').showModal();
+}
+$('uForm').onsubmit = async (e) => {
+  if (e.submitter && e.submitter.value !== 'save') return;
+  must(await sb.from('installs').update({ plan: $('dPlan').value, paid_until: $('dPaid').value ? new Date($('dPaid').value + 'T23:59:59').toISOString() : null,
+    status: $('dStatus').value, block_reason: $('dReason').value.trim() || null, note: $('dNote').value.trim() || null }).eq('id', cur.id));
+  toast('Сохранено'); loadUsers();
+};
+$('dDel').onclick = async () => {
+  if (!confirm('Удалить запись о пользователе вместе с его статистикой? Если расширение у него осталось, при следующей связи оно появится снова как новое.')) return;
+  must(await sb.from('installs').delete().eq('id', cur.id)); $('uDlg').close(); toast('Удалено'); loadUsers();
+};
+
+// ---------- статистика
+async function loadStats() {
+  const days = +$('sDays').value; const since = new Date(Date.now() - days * 86400e3).toISOString();
+  const runs = must(await sb.from('runs').select('install_id,ts,dry,ok,bad,ms').gte('ts', since).order('ts').limit(20000));
+  const fails = must(await sb.from('failures').select('install_id,host,code,label,ts').gte('ts', since).limit(50000));
+  const real = runs.filter((r) => !r.dry), dry = runs.filter((r) => r.dry);
+  const sum = (a, k) => a.reduce((s, x) => s + (x[k] || 0), 0);
+  const ok = sum(real, 'ok'), bad = sum(real, 'bad'); const msPer = ok ? Math.round(sum(real, 'ms') / ok / 1000) : 0;
+  $('sTiles').innerHTML = [[ok, 'удачных обменов'], [bad, 'неудач'], [ok + bad ? Math.round(ok / (ok + bad) * 100) + '%' : '—', 'доля удачных'],
+    [new Set(runs.map((r) => r.install_id)).size, 'активных пользователей'], [real.length, 'прогонов'], [dry.length, 'пробных прогонов'], [msPer ? msPer + ' с' : '—', 'на один обмен']]
+    .map(([n, t]) => `<div class="tile"><b>${n}</b><span>${t}</span></div>`).join('');
+  const byDay = {}; for (let i = days - 1; i >= 0; i--) { const d = new Date(Date.now() - i * 86400e3).toISOString().slice(0, 10); byDay[d] = { ok: 0, bad: 0 }; }
+  for (const r of real) { const d = r.ts.slice(0, 10); if (byDay[d]) { byDay[d].ok += r.ok; byDay[d].bad += r.bad; } }
+  const vals = Object.entries(byDay); const max = Math.max(1, ...vals.map(([, v]) => v.ok + v.bad));
+  $('sChart').innerHTML = vals.map(([d, v]) => `<div title="${d.slice(8)}.${d.slice(5, 7)}: удачных ${v.ok}, неудач ${v.bad}"><i style="height:${v.ok / max * 140}px"></i><i class="b" style="height:${v.bad / max * 140}px"></i></div>`).join('');
+  const lab = (d) => d.slice(8) + '.' + d.slice(5, 7); $('sChartX').innerHTML = `<span>${lab(vals[0][0])}</span><span>${lab(vals[vals.length - 1][0])}</span>`;
+  const g = {}; for (const f of fails) { const k = f.host + '\u0000' + (f.label || f.code); (g[k] ||= { host: f.host, label: f.label || f.code, code: f.code, n: 0, who: new Set() }); g[k].n++; g[k].who.add(f.install_id); }
+  const top = Object.values(g).sort((a, b) => b.who.size - a.who.size || b.n - a.n).slice(0, 80);
+  $('fBody').innerHTML = top.length ? top.map((x) => `<tr><td><a href="https://${esc(x.host)}" target="_blank" rel="noreferrer">${esc(x.host)}</a></td><td>${esc(x.label)}</td><td>${x.n}</td><td>${x.who.size}</td>
+    <td><button class="sm" data-hide="${esc(x.host)}" title="Скрыть этот форум из каталога у всех">скрыть из каталога</button></td></tr>`).join('') : '<tr><td colspan="5" class="empty">Неудач за этот период нет.</td></tr>';
+  $('fBody').querySelectorAll('[data-hide]').forEach((b) => b.onclick = async () => { await hideHost(b.dataset.hide); b.textContent = 'скрыт'; b.disabled = true; });
+}
+$('sDays').onchange = loadStats; $('sReload').onclick = loadStats;
+
+// ---------- каталог
+let patch = { add: [], hide: [], edit: {} };
+const getSetting = async (k, def) => { const r = must(await sb.from('settings').select('value').eq('key', k).maybeSingle()); return r ? r.value : def; };
+const putSetting = async (k, v) => must(await sb.from('settings').upsert({ key: k, value: v, updated_at: new Date().toISOString() }));
+async function loadCat() {
+  patch = { add: [], hide: [], edit: {}, ...(await getSetting('catalog_patch', {})) };
+  $('cHide').value = (patch.hide || []).join('\n'); $('cEdit').value = JSON.stringify(patch.edit || {}, null, 2); drawAdded();
+}
+function drawAdded() {
+  $('cAdded').innerHTML = (patch.add || []).map((a, i) => `<tr><td><b style="font-weight:500">${esc(a.name)}</b><small>${esc(a.url)}${a.genre ? ' · ' + esc(a.genre) : ''}</small></td><td style="text-align:right"><button class="sm danger" data-i="${i}">убрать</button></td></tr>`).join('')
+    || '<tr><td class="hint">Добавленных форумов нет.</td></tr>';
+  $('cAdded').querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { patch.add.splice(+b.dataset.i, 1); drawAdded(); });
+}
+$('cAdd').onclick = () => {
+  const name = $('cName').value.trim(); let url = $('cUrl').value.trim();
+  if (!name || !url) { toast('Нужны название и адрес'); return; } if (!/^https?:\/\//.test(url)) url = 'https://' + url;
+  patch.add = [...(patch.add || []), { name, url: url.replace(/\/+$/, ''), genre: $('cGenre').value.trim() || 'другое', comment: $('cComment').value.trim() || undefined }];
+  ['cName', 'cUrl', 'cGenre', 'cComment'].forEach((k) => $(k).value = ''); drawAdded(); toast('Добавлено в список — не забудьте «Сохранить»');
+};
+$('cSave').onclick = async () => {
+  let edit; try { edit = JSON.parse($('cEdit').value || '{}'); } catch { toast('В «Правке полей» ошибка JSON'); return; }
+  patch.hide = $('cHide').value.split(/\s+/).map((s) => s.replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim()).filter(Boolean); patch.edit = edit;
+  await putSetting('catalog_patch', patch); toast('Каталог сохранён — пользователи получат его в течение нескольких часов');
+};
+async function hideHost(h) { const p = { add: [], hide: [], edit: {}, ...(await getSetting('catalog_patch', {})) }; if (!p.hide.includes(h)) p.hide.push(h); await putSetting('catalog_patch', p); toast('Скрыт из каталога: ' + h); }
+
+// ---------- объявления
+async function loadAnn() {
+  const list = must(await sb.from('announcements').select('*').order('id', { ascending: false }).limit(200));
+  if ($('aTarget').options.length < 2) {
+    if (!users.length) users = must(await sb.from('installs').select('id,forum_name').limit(5000));
+    for (const p of ['free', 'basic', 'pro']) $('aTarget').add(new Option('тариф: ' + PLAN[p], 'plan:' + p));
+    for (const u of users) $('aTarget').add(new Option('только: ' + (u.forum_name || u.id.slice(0, 8)), u.id));
+  }
+  const tgt = (t) => t === 'all' ? 'всем' : t.startsWith('plan:') ? 'тариф ' + (PLAN[t.slice(5)] || t.slice(5)) : 'только ' + esc((users.find((u) => u.id === t) || {}).forum_name || t.slice(0, 8));
+  $('aBody').innerHTML = list.length ? list.map((a) => `<tr><td style="width:100%"><span class="tag ${a.level === 'bad' ? 'bad' : a.level === 'warn' ? 'warn' : ''}">${{ info: 'обычное', warn: 'важное', bad: 'срочное' }[a.level]}</span> <span class="hint">${fmtDT(a.created_at)} · ${tgt(a.target)}${a.active ? '' : ' · скрыто'}</span><div style="margin-top:6px;white-space:pre-wrap;${a.active ? '' : 'opacity:.5'}">${esc(a.text)}</div></td>
+    <td style="white-space:nowrap"><button class="sm" data-t="${a.id}">${a.active ? 'скрыть' : 'показать'}</button> <button class="sm danger" data-d="${a.id}">удалить</button></td></tr>`).join('') : '<tr><td class="empty">Объявлений пока нет.</td></tr>';
+  $('aBody').querySelectorAll('[data-t]').forEach((b) => b.onclick = async () => { const a = list.find((x) => x.id == b.dataset.t); must(await sb.from('announcements').update({ active: !a.active }).eq('id', a.id)); loadAnn(); });
+  $('aBody').querySelectorAll('[data-d]').forEach((b) => b.onclick = async () => { if (!confirm('Удалить объявление?')) return; must(await sb.from('announcements').delete().eq('id', b.dataset.d)); loadAnn(); });
+}
+$('aAdd').onclick = async () => {
+  const text = $('aText').value.trim(); if (!text) { toast('Напишите текст'); return; }
+  must(await sb.from('announcements').insert({ text, level: $('aLevel').value, target: $('aTarget').value })); $('aText').value = ''; toast('Опубликовано'); loadAnn();
+};
+
+// ---------- доступ и подписка
+async function loadSet() { $('setPlan').checked = (await getSetting('require_plan', false)) === true; }
+$('setSave').onclick = async () => {
+  if ($('setPlan').checked && !confirm('Включить обязательную подписку? У всех, у кого нет платного тарифа, бот перестанет работать.')) return;
+  await putSetting('require_plan', $('setPlan').checked); toast('Сохранено');
+};
+
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
+boot();
+</script>
+</body></html>
