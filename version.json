@@ -1,5 +1,5 @@
 {
-  "version": "1.19.3",
-  "notes": "логин и пароль из «Наш форум» больше не копируются в карточки партнёров; уже скопированные убраны — на форумах партнёров бот входит кнопкой PR-входа",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.3/forum_autoad_ext.zip"
+  "version": "1.19.4",
+  "notes": "каталог пересобран по Маяку (172 форума, без мёртвых и закрытых; агрегаторы оставлены, ForumD убран)",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.4/forum_autoad_ext.zip"
 }
