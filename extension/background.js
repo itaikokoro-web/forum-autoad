@@ -341,7 +341,7 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
       if (ourTab) { try { await ourTab.close(); } catch {} ourTab = null; }
     };
     try {
-    for (let i = 0; i < 100 && !stopRequested; i++) {
+    for (let i = 0; i < 2000 && !stopRequested; i++) {
       const cfg = await getConfig();
       const hist = await getHistory();
       const rt = await getRuntime();
