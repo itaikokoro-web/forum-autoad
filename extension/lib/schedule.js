@@ -131,7 +131,7 @@ export const FLAG_RULES = [
   ['closed', 'тема закрыта', 7 * 24, (st) => st === 'closed'],
   ['thread_gone', 'тема недоступна', 24, (st, e) => /не нашёл сообщений/i.test(e)],
   ['no_code', 'нет кода рекламы', 24, (st, e) => /нет блока «Код/i.test(e)],
-  ['down', 'форум недоступен', 3, (st, e) => /таймаут|сайт не открывается/i.test(e)],
+  ['down', 'нет соединения (проверьте VPN)', 3, (st, e) => /таймаут|сайт не открывается/i.test(e)],
   ['captcha', 'капча', 12, (st) => st === 'captcha'],
 ];
 export function flagFor(res) {

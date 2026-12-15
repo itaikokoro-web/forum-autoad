@@ -55,7 +55,7 @@ export function navPromise(tabId, timeoutMs, kick) {
         if (t.status === 'complete' && (sawLoading || (t.url && t.url !== startUrl))) return;
       }
       const t = await chrome.tabs.get(tabId).catch(() => ({}));
-      throw new Error(`таймаут загрузки страницы (статус: ${t.status}, адрес: ${t.url || t.pendingUrl})`);
+      throw new Error(`таймаут загрузки страницы (статус: ${t.status}, адрес: ${t.url || t.pendingUrl}). Нет соединения с форумом: проверьте интернет и VPN (если форум открывается только с VPN, включите его на время прогона)`);
     } finally {
       chrome.tabs.onUpdated.removeListener(l);
       try { wn.onBeforeNavigate.removeListener(onBefore); wn.onDOMContentLoaded.removeListener(onDcl); } catch {}
@@ -179,7 +179,7 @@ export class Tabber {
     try { return await inPage(this.id, func, arg); }
     catch (e) {
       const m = String(e?.message || e);
-      if (/showing error page/i.test(m)) throw new Error(`сайт не открывается: Chrome показал страницу ошибки (${this.lastUrl || ''}); форум недоступен, адрес неверный или проблема с сертификатом`);
+      if (/showing error page/i.test(m)) throw new Error(`сайт не открывается: Chrome показал страницу ошибки (${this.lastUrl || ''}); форум недоступен, адрес неверный или проблема с сертификатом. Если форум открывается только с VPN, включите VPN`);
       if (/No tab with id/i.test(m) && this.lastUrl && !this._rev) {   // вкладку закрыли (вы или Chrome): открываем заново и повторяем
         this._rev = true;
         try { await this._new(); await goto(this.id, this.lastUrl, this.navMs); return await inPage(this.id, func, arg); } finally { this._rev = false; }
