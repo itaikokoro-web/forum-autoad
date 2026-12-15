@@ -17,18 +17,24 @@ const KW = [
   [/взаимн/i, 8],
   [/пиар|\bpr\b|\bpiar\b/i, 6],
   [/реклам|листовк|\bads?\b|\badv\b|advert|promo/i, 4],
-  [/партн|сотрудничеств/i, 3],
 ];
 // это не сама рекламная тема: поиск соигроков, баннерообмен, архив — всегда;
 // правила, шаблоны, заявки и т. п. — только если это главное в названии. «Ваша реклама #12 + правила» — рекламная тема
 // (сильное рекламное слово стоит раньше), а «Правила рекламы» — нет.
-const HARD_BAD = /(поиск\s+партн|партн[её]р\S*\s+для\s+игры|соигрок|заключени|баннерообмен|обмен[а-яё]*\s+баннер|88\s*[xх×]\s*31|кнопк|архив)/i;
+// Партнёрские темы (заключение партнёрства, «Наши партнёры», союзы, сотрудничество) — НИКОГДА, только рекламные.
+export const PARTNER_RE = /(партн[её]р|партнер|заключени|союз|сотрудничеств|affiliat|partner)/i;
+const HARD_BAD = /(поиск\s+партн|соигрок|заключени|баннерообмен|обмен[а-яё]*\s+баннер|88\s*[xх×]\s*31|кнопк|архив)/i;
 const SOFT_BAD = /(правил|шаблон|инструкц|как\s+(разместить|сделать)|заявк|статист|обсуждени|отзыв|оффтоп|вопрос)/i;
 const kwScore = (t) => KW.reduce((m, [re, w]) => (re.test(t) ? Math.max(m, w) : m), 0);
 const softOk = (t) => { const m = t.match(SOFT_BAD); if (!m) return true; const head = t.slice(0, m.index); return kwScore(head) >= 8 || (kwScore(head) >= 4 && /[#№]\s*\d+|\(\d+\)/.test(head)); };
 const isBad = (t) => HARD_BAD.test(t) || !softOk(t);
 const BAD = { test: isBad };
 export const score = (t) => (isBad(t) ? 0 : kwScore(t));
+// для ТЕМ: партнёрские темы (заключение партнёрства, «Наши партнёры», союзы) не годятся никогда.
+// Разделы так не фильтруем: «Реклама и партнёрство» — обычное название рекламного раздела.
+const isBadTopic = (t) => PARTNER_RE.test(t) || isBad(t);
+const BADT = { test: isBadTopic };
+export const topicScore = (t) => (isBadTopic(t) ? 0 : kwScore(t));
 const rnd = (a, b) => new Promise((r) => setTimeout(r, a + Math.random() * (b - a)));
 
 async function loginByHuman(t, probeArgs, cfg, who, log) {
@@ -251,16 +257,16 @@ async function discover(t, partner, eng, log) {
   for (const l of links) {
     if (l.page && !l.last) continue;
     const isTopic = eng.topicLinkRe.test(l.href) || /viewtopic\.php\?pid=\d+/.test(l.href);
-    let sc = score(l.text);
+    let sc = isTopic ? topicScore(l.text) : score(l.text);
     // раздел с «поэтическим» названием: смотрим описание («НЕФРИТОВЫЙ ЖЕЗЛ [реклама]»)
     let viaCtx = false;
-    if (!sc && !l.last && l.ctx && !BAD.test(l.text)) {   // только начало описания: «[реклама]» рядом с названием, а не случайное слово в тексте
+    if (!sc && !l.last && l.ctx && !(isTopic ? BADT : BAD).test(l.text)) {   // только начало описания: «[реклама]» рядом с названием, а не случайное слово в тексте
       const head = l.ctx.replace(l.text, '').trim().slice(0, 50);
       const c = score(head); if (c >= 4) { sc = c - 1; viaCtx = true; }
     }
     // «последнее сообщение» в строке рекламного раздела на главной — это активная рекламная тема, как бы она ни называлась
     // («Ваши м@йлы #78» в разделе «РЕКЛАМА»)
-    if (!sc && l.last && isTopic && l.rowHead && !BAD.test(l.rowHead) && !BAD.test(l.text)) { const f = score(l.rowHead); if (f >= 4) sc = f - 1; }
+    if (!sc && l.last && isTopic && l.rowHead && !BAD.test(l.rowHead) && !BADT.test(l.text)) { const f = score(l.rowHead); if (f >= 4) sc = f - 1; }
     if (!sc) continue;
     if (isTopic) {
       const href = topicBase(l.href, eng); if (seen.has(href)) continue; seen.add(href);
@@ -275,9 +281,9 @@ async function discover(t, partner, eng, log) {
     await t.open(best.href);
     const tl = (await t.run(collectLinks, { hrefRe: eng.topicLinkRe.source, within: eng.topicList || '.tclcon, .subject_new, .subject_old, [id^=tid_], .topictitle, .topic-title' })).filter((l) => !l.last && !l.page);
     const seenF = new Set(); const ft = [];
-    tl.forEach((l, i) => { const u = topicBase(l.href, eng); if (seenF.has(u)) return; seenF.add(u); ft.push({ ...l, href: u, sc: score(l.text), i }); });
+    tl.forEach((l, i) => { const u = topicBase(l.href, eng); if (seenF.has(u)) return; seenF.add(u); ft.push({ ...l, href: u, sc: topicScore(l.text), i }); });
     // открытая тема с самым подходящим названием; среди одинаковых — с наибольшим номером («Реклама #8»)
-    const open = ft.filter((x) => !x.closed && !BAD.test(x.text));
+    const open = ft.filter((x) => !x.closed && !BADT.test(x.text));
     // темы без «рекламных» слов берём, только если сам раздел явно рекламный («Реклама», «[реклама]») и подходящих по названию нет;
     // иначе в кандидаты попадают «F.A.Q.», «Занятые внешности» и т. п.
     const named = open.filter((x) => x.sc > 0);
@@ -294,12 +300,31 @@ async function discover(t, partner, eng, log) {
   return { items: out.slice(0, 6), frozen: !!st.frozen, empty: !!st.empty, maint: !!st.maint };
 }
 
+// Заголовок открытой темы (h1 / заголовок страницы). Самодостаточная функция для chrome.scripting.
+function topicTitleOnPage(arg) {
+  const q = (sel) => { const e = document.querySelector(sel); return e ? (e.textContent || '').replace(/\s+/g, ' ').trim() : ''; };
+  // rusff/mybb.ru: #pun-main h1 — название темы (#pun-title h1 — это название форума, его не берём)
+  const h = q('#pun-main h1 span') || q('#pun-main h1') || q('.navigation .active') || q('#topic-title') || q('h1.topic-title');
+  if (h) return h;
+  // запасной вариант: заголовок вкладки без названия самого форума
+  const sites = [q('#pun-title h1'), (document.querySelector('meta[property="og:site_name"]') || {}).content, (arg && arg.site) || ''].filter(Boolean);
+  if (!sites.length) return '';   // не знаем, где в заголовке название форума, — не гадаем
+  let t = document.title || '';
+  const orig = t;
+  for (const s of sites) t = t.split(s).join(' ');
+  if (t === orig) return '';   // название форума в заголовке не нашлось — не гадаем
+  t = t.replace(/^[\s\-–—|»«:]+|[\s\-–—|»«:]+$/g, '').trim();
+  return t;
+}
+const partnerTopicError = (title, url) => `тема «${title}» — партнёрская, а не рекламная (${url}). В партнёрских темах бот рекламу не публикует — форум пропускается`;
+
 // Код рекламы партнёра: берём блок «Код:» из первого сообщения темы прямо со страницы (цитировать ничего не нужно).
 async function readPartnerAd(t, partner, eng, threadUrl) {
   await t.open(threadUrl);
   let r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock });
   if (!r.blocks.length) { await sleep(1500); r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock }); }   // страница могла дорисоваться
   const d = r.diag || {};
+  { const tt = await t.run(topicTitleOnPage, { site: partner.name }).catch(() => ''); if (tt && PARTNER_RE.test(tt)) return { error: partnerTopicError(tt, threadUrl), partnerTopic: true }; }
   if (r.noPost) return { error: `не нашёл сообщений в рекламной теме: страница «${d.title || '?'}» (${d.url || threadUrl}); тема не существует или недоступна PR-аккаунту` };
   if (!r.blocks.length) return { error: `в первом сообщении рекламной темы нет блока «Код:» с рекламой (страница «${d.title || '?'}», сообщение ${d.postId || '?'}, блоков pre: ${d.pre ?? '?'}, загрузка: ${d.ready || '?'})` };
   // Настоящая реклама — BBCode со ссылкой ([url=…]) и обычно картинкой. Не берём HTML-кнопки баннерообмена (<a><img>),
@@ -357,7 +382,7 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
       }
       if (ENGINES[eng] !== ePar) { await log(`    движок форума: ${eng === 'mybb' ? 'MyBB' : 'rusff/mybb.ru'}`); ePar = ENGINES[eng]; partner.engine = eng; }
     }
-    const retryable = (r) => r.status === 'closed' || /нет прав писать|баннерообмен|нет блока «код|не нашёл сообщений|нет поля сообщения|не найдена страница/i.test(r.error || '');
+    const retryable = (r) => r.status === 'closed' || /партнёрская, а не рекламная|нет прав писать|баннерообмен|нет блока «код|не нашёл сообщений|нет поля сообщения|не найдена страница/i.test(r.error || '');
     const attempt = async (threadUrl) => {
       extra.partnerThread = threadUrl;
       await log(`    тема: ${threadUrl}`);
@@ -394,6 +419,10 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
       const openPar = () => openReply(tp, { base: parBase, eng: ePar, threadUrl, label: partner.name, cfg, who: partner,
         ensure: () => ensureLogin(tp, partner, ePar, cfg, log, { pages: [threadUrl] }), ...sp });
       const readyPar = await openPar();
+      if (readyPar.status === 'ready') {   // последняя проверка перед публикацией: тема не партнёрская
+        const tt = await tp.run(topicTitleOnPage, { site: partner.name }).catch(() => '');
+        if (tt && PARTNER_RE.test(tt)) return { status: 'error', error: partnerTopicError(tt, threadUrl), extra };
+      }
       if (readyPar.status !== 'ready') return { status: readyPar.status, error: readyPar.error, limitFull: readyPar.limitFull, extra };
       return { status: 'ready', tp, readyPar, openPar, partnerAd, ourPostUrl, threadUrl, extra, started, prepMs: Date.now() - started, ePar };
     };
