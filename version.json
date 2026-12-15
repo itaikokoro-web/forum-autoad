@@ -1,0 +1,5 @@
+{
+  "version": "1.15.0",
+  "notes": "обновления из GitHub по кнопке и автоматически; пометки «пропускается» у партнёров; поиск опубликованных логина и пароля PR-аккаунта",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.15.0/forum_autoad_ext.zip"
+}
