@@ -109,6 +109,14 @@ export async function sessionCheck(who, eng, cfg) {
 export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
   const base = who.url.replace(/\/+$/, '');
   const host = new URL(base).host;
+  // Логин и пароль из «Наш форум» — только для нашего форума. Если они оказались в карточке партнёра (старые версии копировали их
+  // при добавлении), на чужом форуме ими не входим: там вход кнопкой PR-входа или опубликованными логином и паролем.
+  const our = cfg.exchange.our || {};
+  const sameHost = (() => { try { return new URL(our.url).host === host; } catch { return false; } })();
+  if (!sameHost && who.password && our.password && who.password === our.password) {
+    await log(`«${who.name}»: в карточке логин и пароль от нашего форума — на чужом форуме их не использую, вхожу через PR-вход.`, 'warn');
+    who = { ...who, nick: '', password: '' };
+  }
   const learned = ((await getRuntime()).prNicks || {})[host] || '';   // ник, под которым форум входит по кнопке PR-входа
   const probeArgs = { captchaSel: CAPTCHA_SEL, loginProbe: eng.loginProbe, loginForm: eng.loginForm, userBox: eng.userBox, nick: who.nick, nick2: learned };
   const verify = cfg.settings.verifyNick !== false && !!who.nick;
