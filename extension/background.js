@@ -39,9 +39,18 @@ async function migrateCopiedCreds() {
   await patchRuntime({ migr1193: true });
 }
 
+// 1.19.5: одноразовый сброс запомненного (выученные темы и ники PR-входа, пометки неудач, кэш рекламы, блокировки, очередь).
+// Партнёры, пароли, «Наш форум», шаблоны и журнал/история остаются.
+async function resetMemory1195() {
+  const r = await getRuntime(); if (r.migr1195) return;
+  await patchRuntime({ exchangeState: {}, discovered: {}, adCache: {}, prNicks: {}, partnerFlags: {}, nextAllowed: {}, blockedUntil: {}, busyUntil: 0, migr1195: true });
+  await addLog('Обновление 1.19.5: сброшено запомненное (темы реклам, ники PR-входа, пометки неудач, блокировки). Партнёры и настройки сохранены.', 'warn');
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   await ensureAlarm();
   try { await migrateCopiedCreds(); } catch (e) { console.warn('migr1193', e); }
+  try { await resetMemory1195(); } catch (e) { console.warn('migr1195', e); }
   try {   // 1.17: капчу больше не пропускаем, а зовём человека
     const r = await getRuntime();
     if (!r.migr117) { const c = await getConfig(); c.settings.captchaMode = 'wait'; await setConfig(c); await patchRuntime({ migr117: true }); }
@@ -52,6 +61,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 chrome.runtime.onStartup.addListener(async () => {
   await ensureAlarm();
   try { await migrateCopiedCreds(); } catch {}
+  try { await resetMemory1195(); } catch {}
   setTimeout(() => autoUpdateCheck(true), 15000);
   await setBadge((await getRuntime()).enabled);
 });
