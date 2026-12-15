@@ -287,7 +287,9 @@ async function discover(t, partner, eng, log) {
     // темы без «рекламных» слов берём, только если сам раздел явно рекламный («Реклама», «[реклама]») и подходящих по названию нет;
     // иначе в кандидаты попадают «F.A.Q.», «Занятые внешности» и т. п.
     const named = open.filter((x) => x.sc > 0);
-    const pool = named.length ? named : (!best.viaCtx && best.sc >= 4 ? open.slice(0, 3) : []);
+    // раздел, найденный по описанию («cornucopia — реклама»): темы там называются как угодно («свежие газеты #10») — берём свежие по номеру
+    const byNum = (xs) => xs.slice().sort((a, b) => titleNum(b.text) - titleNum(a.text) || a.i - b.i);
+    const pool = named.length ? named : (!best.viaCtx && best.sc >= 4 ? open.slice(0, 3) : (best.viaCtx && best.sc >= 3 ? byNum(open).slice(0, 3) : []));
     pool.sort((a, b) => b.sc - a.sc || titleNum(b.text) - titleNum(a.text) || a.i - b.i);
     fromForum = pool.slice(0, 5);
     if (pool.length) await log(`    раздел «${best.text}»: ` + pool.slice(0, 3).map((x) => `«${x.text}»`).join(', '));
@@ -325,6 +327,11 @@ async function readPartnerAd(t, partner, eng, threadUrl) {
   if (!r.blocks.length) { await sleep(1500); r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock }); }   // страница могла дорисоваться
   const d = r.diag || {};
   { const tt = await t.run(topicTitleOnPage, { site: partner.name }).catch(() => ''); if (tt && PARTNER_RE.test(tt)) return { error: partnerTopicError(tt, threadUrl), partnerTopic: true }; }
+  if (!r.noPost && !r.blocks.length && (r.quoted || []).length) {   // код рекламы оформлен рамкой-цитатой: берём, если в нём адрес этого форума
+    const hs = [new URL(partner.url).host, d.url ? new URL(d.url).host : ''].filter(Boolean).map((h) => h.replace(/^www\./, '').toLowerCase());
+    const own = r.quoted.filter((b) => hs.some((h) => b.toLowerCase().includes(h)));
+    if (own.length) r.blocks = own;
+  }
   if (r.noPost) return { error: `не нашёл сообщений в рекламной теме: страница «${d.title || '?'}» (${d.url || threadUrl}); тема не существует или недоступна PR-аккаунту` };
   if (!r.blocks.length) return { error: `в первом сообщении рекламной темы нет блока «Код:» с рекламой (страница «${d.title || '?'}», сообщение ${d.postId || '?'}, блоков pre: ${d.pre ?? '?'}, загрузка: ${d.ready || '?'})` };
   // Настоящая реклама — BBCode со ссылкой ([url=…]) и обычно картинкой. Не берём HTML-кнопки баннерообмена (<a><img>),
@@ -382,7 +389,7 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
       }
       if (ENGINES[eng] !== ePar) { await log(`    движок форума: ${eng === 'mybb' ? 'MyBB' : 'rusff/mybb.ru'}`); ePar = ENGINES[eng]; partner.engine = eng; }
     }
-    const retryable = (r) => r.status === 'closed' || /партнёрская, а не рекламная|нет прав писать|баннерообмен|нет блока «код|не нашёл сообщений|нет поля сообщения|не найдена страница/i.test(r.error || '');
+    const retryable = (r) => r.status === 'closed' || r.limitFull || /партнёрская, а не рекламная|нет прав писать|баннерообмен|нет блока «код|не нашёл сообщений|нет поля сообщения|не найдена страница/i.test(r.error || '');
     const attempt = async (threadUrl) => {
       extra.partnerThread = threadUrl;
       await log(`    тема: ${threadUrl}`);
@@ -423,14 +430,14 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
         const tt = await tp.run(topicTitleOnPage, { site: partner.name }).catch(() => '');
         if (tt && PARTNER_RE.test(tt)) return { status: 'error', error: partnerTopicError(tt, threadUrl), extra };
       }
-      if (readyPar.status !== 'ready') return { status: readyPar.status, error: readyPar.error, limitFull: readyPar.limitFull, extra };
+      if (readyPar.status !== 'ready') return { status: readyPar.status, error: readyPar.error, limitFull: readyPar.limitFull, limitTitle: ((readyPar.error || '').match(/тема «([^»]+)» заполнена/) || [])[1] || '', extra };
       return { status: 'ready', tp, readyPar, openPar, partnerAd, ourPostUrl, threadUrl, extra, started, prepMs: Date.now() - started, ePar };
     };
     // Адрес темы: указан вручную, запомнен с прошлого раза или ищется на форуме. Если тема не подошла (закрыта, нет кода,
     // нет поля ответа), пробуем следующую найденную, а запомненную перепроверяем поиском заново.
     let list = partner.adThread ? [{ href: partner.adThread, text: '' }] : (discovered ? [{ href: discovered, text: '' }] : null);
     let fromDiscover = false, loggedIn = false, empty = false, attempts = 0;
-    const tried = new Set(); let last = null;
+    const tried = new Set(); let last = null; let fullUrl = null, parentTried = false;
     const full = [];   // серии тем («Реклама #N»), в которых уже нет места: меньшие номера той же серии пропускаем
     for (let round = 0; round < 3; round++) {
       if (!list) {
@@ -453,9 +460,25 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
         const r = await attempt(url2);
         if (r.status === 'ready') return r;
         last = r;
-        if (r.limitFull && c.text) full.push({ stem: stem(c.text), n: titleNum(c.text) });
+        if (r.limitFull) { full.push({ stem: stem(c.text || r.limitTitle || ''), n: titleNum(c.text || r.limitTitle || '') }); fullUrl = url2; }
         if (!retryable(r)) return r;
         await log(`    тема не подошла (${String(r.error || r.status).slice(0, 110)}), пробую другую.`, 'warn');
+      }
+      // тема заполнена, а новой среди кандидатов нет: открываем раздел этой темы и берём более новую («реклама #66» вместо #65)
+      if (full.length && fullUrl && !parentTried && attempts < 8) {
+        parentTried = true;
+        try {
+          await tp.open(fullUrl);
+          const fl = await tp.run(collectLinks, { hrefRe: ePar.forumLinkRe.source, within: '#pun-crumbs1, #pun-crumbs2, .crumbs, .navigation, .linkst, .breadcrumb' });
+          const sec = fl.filter((l) => ePar.forumLinkRe.test(l.href)).pop();
+          if (sec) {
+            await tp.open(sec.href);
+            const tl = (await tp.run(collectLinks, { hrefRe: ePar.topicLinkRe.source, within: ePar.topicList || '.tclcon, .subject_new, .subject_old, [id^=tid_], .topictitle, .topic-title' })).filter((l) => !l.last && !l.page && !l.closed && !BADT.test(l.text));
+            const fresh = tl.map((l) => ({ href: topicBase(l.href, ePar), text: l.text })).filter((x) => !tried.has(x.href) && !full.some((f) => f.stem === stem(x.text) && titleNum(x.text) <= f.n))
+              .sort((a, b) => titleNum(b.text) - titleNum(a.text));
+            if (fresh.length) { await log(`    тема заполнена — в разделе «${sec.text}» пробую: ` + fresh.slice(0, 3).map((x) => `«${x.text}»`).join(', ')); list = fresh.slice(0, 3); attempts = Math.min(attempts, 5); round--; continue; }
+          }
+        } catch {}
       }
       if (partner.adThread || attempts >= 6) break;
       if (!fromDiscover) { list = null; continue; }   // запомненная тема не сработала: ищем заново

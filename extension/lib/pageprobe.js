@@ -258,15 +258,31 @@ export function collectLinks(a) {
 export function readCodeBlocks(a) {
   const post = document.querySelector(a.firstPostSel);
   if (!post) return { noPost: true, blocks: [], diag: { title: document.title, url: location.href, ready: document.readyState } };
-  const seen = new Set(); const blocks = [];
+  const seen = new Set(); const blocks = []; const quoted = [];
   const diag = { title: document.title, url: location.href, ready: document.readyState, postId: post.id || '', pre: post.querySelectorAll('pre').length };
-  for (const el of post.querySelectorAll(a.codeSel)) {
-    const q = el.closest('.quotebox, .quote-box, blockquote');
-    if ((q && !q.closest('.spoiler-box, [class*=spoiler], .hide-box')) || el.closest('.sig, .post-sig')) continue;   // спойлер — не цитата: коды в спойлерах берём
+  const take = (el, into) => {
     const text = (el.innerText || el.textContent || '').replace(/\u00a0/g, ' ').trim();
-    if (text && !seen.has(text)) { seen.add(text); blocks.push(text); }
+    if (text && !seen.has(text)) { seen.add(text); into.push(text); }
+  };
+  for (const el of post.querySelectorAll(a.codeSel)) {
+    if (el.closest('.sig, .post-sig')) continue;
+    const q = el.closest('.quotebox, .quote-box, blockquote');
+    // в цитате — обычно чужая реклама; но некоторые форумы оформляют свой код рамкой-цитатой: держим такие отдельно
+    if (q && !q.closest('.spoiler-box, [class*=spoiler], .hide-box')) { take(el, quoted); continue; }
+    take(el, blocks);
   }
-  return { noPost: false, blocks, diag };
+  // «ленивые» спойлеры rusff/mybb: содержимое лежит в <script type="text/html"> и появляется только после клика
+  for (const sc of post.querySelectorAll('script')) {
+    const src = sc.textContent || '';
+    if (!/<pre|code-box|blockcode/i.test(src)) continue;
+    const tpl = document.createElement('template'); tpl.innerHTML = src;
+    for (const el of tpl.content.querySelectorAll('pre')) {
+      const text = (el.textContent || '').replace(/\u00a0/g, ' ').trim();
+      if (text && !seen.has(text)) { seen.add(text); blocks.push(text); }
+    }
+    diag.lazy = (diag.lazy || 0) + 1;
+  }
+  return { noPost: false, blocks, quoted, diag };
 }
 
 // Ссылка «Цитировать» первого поста на странице.
