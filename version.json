@@ -1,5 +1,5 @@
 {
-  "version": "1.18.1",
-  "notes": "установщик одним файлом и полная инструкция на GitHub",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.18.1/forum_autoad_ext.zip"
+  "version": "1.19.0",
+  "notes": "каталог обновлён по Маяку: 319 форумов (+47 новых, у 126 обновлены адреса и названия), повторов нет",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.0/forum_autoad_ext.zip"
 }
