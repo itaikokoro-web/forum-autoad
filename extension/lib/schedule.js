@@ -30,7 +30,7 @@ export function dueReason(cfg, job, hist, now) {
     ['skipped_last_own', s.lastOwnRecheckMin * 60000], ['error', s.failurePauseHours * H],
     ['captcha', s.failurePauseHours * H], ['login_failed', s.failurePauseHours * H],
   ];
-  for (const [st, p] of pauses) {
+  if (!ignorePauses) for (const [st, p] of pauses) {
     const t = lastTs(hist, (e) => e.jobId === job.id && e.status === st);
     if (t && now - t < p && t > lastOk) return `пауза после ${st}`;
   }
@@ -82,7 +82,7 @@ export function nextWait(cfg, hist, runtime, now, exclude = new Set()) {
 }
 
 // ---- взаимопиар ----
-export function dueExchange(cfg, partner, hist, now, pending = 0, { ignoreDaily = false } = {}) {
+export function dueExchange(cfg, partner, hist, now, pending = 0, { ignoreDaily = false, ignorePauses = false } = {}) {
   const s = cfg.settings;
   const host = hostOf(partner.url);
   const mine = hist.filter((e) => e.kind === 'exchange' && e.jobId === partner.id);
@@ -106,14 +106,14 @@ export function dueExchange(cfg, partner, hist, now, pending = 0, { ignoreDaily 
   return null;
 }
 
-export function pickExchange(cfg, hist, runtime, now, { ignoreHours = false, exclude = new Set(), pending = 0, ignoreDaily = false } = {}) {
+export function pickExchange(cfg, hist, runtime, now, { ignoreHours = false, exclude = new Set(), pending = 0, ignoreDaily = false, ignorePauses = false } = {}) {
   if (!ignoreHours && !inActiveHours(now, cfg.settings)) return null;
   const ready = (cfg.exchange.partners || []).filter((p) => {
     if (exclude.has(p.id)) return false;
     const host = hostOf(p.url);
     if ((runtime.blockedUntil[host] || 0) > now) return false;
     if (activeFlag(runtime, p.id, now)) return false;
-    return dueExchange(cfg, p, hist, now, pending, { ignoreDaily }) === null;
+    return dueExchange(cfg, p, hist, now, pending, { ignoreDaily, ignorePauses }) === null;
   });
   return ready.length ? ready[Math.floor(Math.random() * ready.length)] : null;
 }
