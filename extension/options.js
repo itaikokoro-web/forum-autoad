@@ -106,7 +106,7 @@ async function renderPartners() {
     }
     const meta = document.createElement('div'); meta.className = 'pmeta';
     const chip = (k, v, title) => { const c = document.createElement('div'); c.className = 'mchip'; const i = document.createElement('i'); i.textContent = k; const sp = document.createElement('span'); sp.textContent = v; c.append(i, sp); if (title) c.title = title; meta.appendChild(c); };
-    chip('аккаунт', p.nick || 'ник не задан'); chip('вход', p.password ? 'по паролю' : 'кнопка PR');
+    chip('аккаунт', p.nick || 'PR-аккаунт форума'); chip('вход', p.password ? 'по паролю' : 'кнопка PR');
     chip('тема', p.adThread ? 'указана' : 'автопоиск', p.adThread || ''); chip('повтор', Number(p.repeatDays) > 0 ? `раз в ${p.repeatDays} дн.` : 'один раз');
     card.appendChild(meta);
     if (bad) {
@@ -136,7 +136,7 @@ function openPartner(p) {
   editPid = p?.id || null;
   $('pTitle').textContent = p ? 'Изменить партнёра' : 'Добавить партнёра';
   $('pUrl').value = p?.url || ''; $('pName').value = p?.name || ''; $('pEngine').value = p?.engine || 'rusff';
-  $('pNick').value = p?.nick || cfg.exchange.our.nick || ''; $('pPass').value = p?.password || cfg.exchange.our.password || '';
+  $('pNick').value = p?.nick || ''; $('pPass').value = p?.password || '';   // данные «Наш форум» сюда не подставляем: они только для нашего форума
   $('pRepeat').value = p?.repeatDays ?? 0; $('pThread').value = p?.adThread || ''; $('pBtn').value = p?.prButton || ''; $('pCode').value = p?.codeIndex || 1;
   $('pdlg').showModal();
 }

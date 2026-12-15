@@ -177,11 +177,10 @@ export function initCatalog(getCfg, save, renderPartners, uid) {
     const n = state.sel.size; $('selBar').classList.toggle('show', n > 0); $('selN').textContent = `Выбрано: ${n}`;
   }
   function addPartners(ids) {
-    const cfg = getCfg(); const our = cfg.exchange.our || {};
-    if (!our.nick && !confirm('Во вкладке «Партнёры» не заполнен ник PR-аккаунта. Партнёры добавятся без ника — потом впишите его в каждом. Продолжить?')) return;
+    const cfg = getCfg();
     const h = have(); let n = 0;
     for (const id of ids) { const i = CATALOG.find((x) => x.id === id); if (!i) continue; const host = hostOf(i.url); const hs = hostsOf(i); if (hs.some((x) => h.has(x)) || (ids.length > 1 && hs.some((x) => unfit[x]))) continue;
-      cfg.exchange.partners.push({ id: uid(), name: i.name, url: new URL(i.url).origin, engine: guessEngine(host), nick: our.nick || '', password: our.password || '', adThread: '', codeIndex: 1, repeatDays: 0, catalogId: i.id });
+      cfg.exchange.partners.push({ id: uid(), name: i.name, url: new URL(i.url).origin, engine: guessEngine(host), nick: '', password: '', adThread: '', codeIndex: 1, repeatDays: 0, catalogId: i.id });
       h.add(host); n++; state.sel.delete(id); }
     save(); renderPartners(); draw(); toast(n ? `Добавлено партнёров: ${n}. Они появились на вкладке «Партнёры».` : 'Эти форумы уже в списке партнёров.');
   }

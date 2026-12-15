@@ -14,8 +14,34 @@ async function setBadge(enabled) {
   await chrome.action.setBadgeBackgroundColor({ color: '#16a34a' });
 }
 
+// 1.19.3: раньше при добавлении партнёров (из каталога и вручную) в каждую карточку копировались ник и пароль
+// из «Наш форум». Это аккаунт НАШЕГО форума (часто личный аккаунт админа) — на чужих форумах бот входил под ним
+// вместо кнопки PR-входа. Убираем такие копии: одинаковая пара «логин+пароль» в 3+ карточках или совпадающая с «Наш форум».
+// Логины, вписанные в отдельные карточки вручную, не трогаем.
+async function migrateCopiedCreds() {
+  const r = await getRuntime(); if (r.migr1193) return;
+  const c = await getConfig(); const our = c.exchange.our || {}; const parts = c.exchange.partners || [];
+  const key = (p) => (p.nick || '').trim().toLowerCase() + '\u0000' + (p.password || '');
+  const cnt = {}; for (const p of parts) if (p.nick || p.password) cnt[key(p)] = (cnt[key(p)] || 0) + 1;
+  const ourKey = key(our); const ourNick = (our.nick || '').trim().toLowerCase();
+  const fixed = [];
+  for (const p of parts) {
+    if (!p.nick && !p.password) continue;
+    const copied = cnt[key(p)] >= 3 || (our.nick && key(p) === ourKey) || (!p.password && ourNick && (p.nick || '').trim().toLowerCase() === ourNick);
+    if (copied) { p.nick = ''; p.password = ''; fixed.push(p.id); }
+  }
+  if (fixed.length) {
+    await setConfig(c);
+    const flags = { ...(r.partnerFlags || {}) }; for (const id of fixed) if (flags[id] && /login/.test(flags[id].code || '')) delete flags[id];
+    await patchRuntime({ partnerFlags: flags });
+    await addLog(`Обновление 1.19.3: у ${fixed.length} партнёров убраны ник и пароль, скопированные из «Наш форум» — на форумах партнёров бот входит кнопкой PR-входа.`, 'warn');
+  }
+  await patchRuntime({ migr1193: true });
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   await ensureAlarm();
+  try { await migrateCopiedCreds(); } catch (e) { console.warn('migr1193', e); }
   try {   // 1.17: капчу больше не пропускаем, а зовём человека
     const r = await getRuntime();
     if (!r.migr117) { const c = await getConfig(); c.settings.captchaMode = 'wait'; await setConfig(c); await patchRuntime({ migr117: true }); }
@@ -25,6 +51,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 chrome.runtime.onStartup.addListener(async () => {
   await ensureAlarm();
+  try { await migrateCopiedCreds(); } catch {}
   setTimeout(() => autoUpdateCheck(true), 15000);
   await setBadge((await getRuntime()).enabled);
 });
