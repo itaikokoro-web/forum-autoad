@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Автореклама для форумов",
-  "version": "1.19.0",
+  "version": "1.19.1",
   "description": "Публикует вашу рекламу в темах взаимопиара на форумах (rusff, mybb.ru, MyBB) по расписанию, из вашего Chrome.",
   "permissions": [
     "storage",
@@ -11,6 +11,7 @@
     "notifications",
     "declarativeNetRequest",
     "webNavigation",
+    "cookies",
     "nativeMessaging"
   ],
   "host_permissions": [
