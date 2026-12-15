@@ -1,5 +1,5 @@
 {
-  "version": "1.19.5",
-  "notes": "одноразовый сброс запомненного у всех (темы реклам, ники PR-входа, пометки неудач); партнёры и настройки сохраняются",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.5/forum_autoad_ext.zip"
+  "version": "1.19.6",
+  "notes": "сброс запомненного теперь срабатывает при каждом запуске расширения, а не только при установке обновления",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.19.6/forum_autoad_ext.zip"
 }
