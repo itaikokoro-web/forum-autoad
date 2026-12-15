@@ -244,11 +244,16 @@ export function collectLinks(a) {
     const row = el.closest('.tclcon, tr, li, .topic, .forum');
     const cell = el.closest('.tclcon, .forum-desc, .forumdesc, td, li');
     const ctx = cell ? (cell.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 220) : '';
-    out.push({ href: el.href, text, ctx,
+    // короткие пометки в строке раздела: «# реклама», «[пиар]» (часто вне блока описания)
+    const tr0 = el.closest('tr, .forum, li.forum');
+    const tags = tr0 ? [...tr0.querySelectorAll('b, strong, em, i, small, sup, span, .forum-tag, .tag')]
+      .filter((t) => !t.closest('a') && !t.matches('.acchide, .byuser, .datetime, .lastpost') && !t.closest('[class*=lastpost], .tcr, .tc2, .tc3'))
+      .map((t) => (t.textContent || '').replace(/\s+/g, ' ').trim()).filter((x) => x.length >= 2 && x.length <= 30).join(' | ').slice(0, 160) : '';
+    out.push({ href: el.href, text, ctx, tags,
       last: !!el.closest("[class*=lastpost], [class*=last-post], .tcr, .news-item, [class*=news]"),
       closed: !!(row && (row.matches('.iclosed, [class*=closed]') || row.querySelector('.closedatafield, [class*=closed], .iclosed'))),
       // название раздела в той же строке главной: ссылка «последнее сообщение» в строке раздела «Реклама»
-      rowHead: (() => { const tr = el.closest('tr, .forum, li.forum'); const f = tr && tr.querySelector("a[href*='viewforum.php'], a[href*='forumdisplay.php'], a[href*='forum-']"); return f && f !== el ? (f.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80) : ''; })(),
+      rowHead: (() => { const tr = el.closest('tr, .forum, li.forum'); const f = tr && tr.querySelector("a[href*='viewforum.php'], a[href*='forumdisplay.php'], a[href*='forum-']"); return f && f !== el ? ((f.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80) + (tags ? ' ' + tags : '')) : ''; })(),
       page: /^\d+$/.test(text) || /[?&]p=\d+/.test(el.href) && /^\d+$/.test(text) });
   }
   return out;
@@ -281,6 +286,16 @@ export function readCodeBlocks(a) {
       if (text && !seen.has(text)) { seen.add(text); blocks.push(text); }
     }
     diag.lazy = (diag.lazy || 0) + 1;
+  }
+  // кнопки «получить код» со скриптом форума: код лежит в data-атрибутах (data-code / data-bbcode / data-img)
+  if (!blocks.length && !quoted.length) {
+    for (const el of post.querySelectorAll('[data-code], [data-bbcode], [data-copy], [data-img]')) {
+      const raw = el.getAttribute('data-code') || el.getAttribute('data-bbcode') || el.getAttribute('data-copy') || '';
+      const img = el.getAttribute('data-img') || '';
+      const text = raw.trim() || (img ? `[url=${location.origin}/][img]${img}[/img][/url]` : '');
+      if (text && !seen.has(text)) { seen.add(text); blocks.push(text); }
+    }
+    if (blocks.length) diag.dataCodes = blocks.length;
   }
   return { noPost: false, blocks, quoted, diag };
 }

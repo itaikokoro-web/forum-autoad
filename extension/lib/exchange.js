@@ -264,6 +264,7 @@ async function discover(t, partner, eng, log) {
       const head = l.ctx.replace(l.text, '').trim().slice(0, 50);
       const c = score(head); if (c >= 4) { sc = c - 1; viaCtx = true; }
     }
+    if (!sc && !l.last && !isTopic && l.tags && !BAD.test(l.text)) { const c = score(l.tags); if (c >= 4) { sc = c - 1; viaCtx = true; } }   // пометка «# реклама» в строке раздела
     // «последнее сообщение» в строке рекламного раздела на главной — это активная рекламная тема, как бы она ни называлась
     // («Ваши м@йлы #78» в разделе «РЕКЛАМА»)
     if (!sc && l.last && isTopic && l.rowHead && !BAD.test(l.rowHead) && !BADT.test(l.text)) { const f = score(l.rowHead); if (f >= 4) sc = f - 1; }
@@ -320,6 +321,14 @@ function topicTitleOnPage(arg) {
 }
 const partnerTopicError = (title, url) => `тема «${title}» — партнёрская, а не рекламная (${url}). В партнёрских темах бот рекламу не публикует — форум пропускается`;
 
+// Код принадлежит этому форуму: в нём его адрес или тот же «ник» на другом домене (wildcross.rusff.me ↔ wildcross.ru)
+function ownsCode(b, partner, d) {
+  const hs = [partner.url, d && d.url].filter(Boolean).map((u) => { try { return new URL(u).host.replace(/^www\./, '').toLowerCase(); } catch { return ''; } }).filter(Boolean);
+  const low = b.toLowerCase();
+  if (hs.some((h) => low.includes(h))) return true;
+  return hs.some((h) => { const lab = h.split('.')[0]; return lab.length >= 4 && new RegExp('//(www\\.)?' + lab.replace(/[^a-z0-9-]/g, '') + '\\.').test(low); });
+}
+
 // Код рекламы партнёра: берём блок «Код:» из первого сообщения темы прямо со страницы (цитировать ничего не нужно).
 async function readPartnerAd(t, partner, eng, threadUrl) {
   await t.open(threadUrl);
@@ -328,8 +337,7 @@ async function readPartnerAd(t, partner, eng, threadUrl) {
   const d = r.diag || {};
   { const tt = await t.run(topicTitleOnPage, { site: partner.name }).catch(() => ''); if (tt && PARTNER_RE.test(tt)) return { error: partnerTopicError(tt, threadUrl), partnerTopic: true }; }
   if (!r.noPost && !r.blocks.length && (r.quoted || []).length) {   // код рекламы оформлен рамкой-цитатой: берём, если в нём адрес этого форума
-    const hs = [new URL(partner.url).host, d.url ? new URL(d.url).host : ''].filter(Boolean).map((h) => h.replace(/^www\./, '').toLowerCase());
-    const own = r.quoted.filter((b) => hs.some((h) => b.toLowerCase().includes(h)));
+    const own = r.quoted.filter((b) => ownsCode(b, partner, d));
     if (own.length) r.blocks = own;
   }
   if (r.noPost) return { error: `не нашёл сообщений в рекламной теме: страница «${d.title || '?'}» (${d.url || threadUrl}); тема не существует или недоступна PR-аккаунту` };
@@ -351,8 +359,7 @@ async function readPartnerAd(t, partner, eng, threadUrl) {
     return { error: `в первом сообщении рекламной темы нет блока «Код:» с рекламой форума (есть только: ${what || 'ничего'})` };
   }
   // свой код форума — тот, где есть его адрес (с учётом переезда на другой домен)
-  const hosts = [new URL(partner.url).host, d.url ? new URL(d.url).host : ''].filter(Boolean).map((h) => h.replace(/^www\./, '').toLowerCase());
-  const own = ads.filter((b) => hosts.some((h) => b.toLowerCase().includes(h)));
+  const own = ads.filter((b) => ownsCode(b, partner, d));
   const list = own.length ? own : ads;
   const n = Math.max(1, Number(partner.codeIndex) || 1);
   const pick = list[Math.min(n, list.length) - 1];
@@ -461,11 +468,12 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
         if (r.status === 'ready') return r;
         last = r;
         if (r.limitFull) { full.push({ stem: stem(c.text || r.limitTitle || ''), n: titleNum(c.text || r.limitTitle || '') }); fullUrl = url2; }
+        else if (r.status === 'closed' && !fullUrl) fullUrl = url2;   // закрытая старая тема: новая обычно лежит в том же разделе
         if (!retryable(r)) return r;
         await log(`    тема не подошла (${String(r.error || r.status).slice(0, 110)}), пробую другую.`, 'warn');
       }
       // тема заполнена, а новой среди кандидатов нет: открываем раздел этой темы и берём более новую («реклама #66» вместо #65)
-      if (full.length && fullUrl && !parentTried && attempts < 8) {
+      if (fullUrl && !parentTried && attempts < 8) {
         parentTried = true;
         try {
           await tp.open(fullUrl);
