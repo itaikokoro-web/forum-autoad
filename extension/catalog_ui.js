@@ -51,6 +51,8 @@ const count = (items, fn) => { const m = new Map(); for (const i of items) for (
 export function initCatalog(getCfg, save, renderPartners, uid) {
   const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
   const have = () => new Set(getCfg().exchange.partners.map((p) => hostOf(p.url)));
+  // у форума бывает несколько адресов (свой домен + rusff): учитываем все
+  const hostsOf = (i) => [i.url, ...String(i.alt || '').split(/[\s,]+/)].map((u) => { try { return hostOf(u); } catch { return ''; } }).filter(Boolean);
   // форумы, которые бот убрал из партнёров как неподходящие (нет PR-аккаунта, тема закрыта, форум закрыт…)
   let unfit = {};
   const loadUnfit = async () => { unfit = (await getRuntime()).unfit || {}; };
@@ -132,7 +134,7 @@ export function initCatalog(getCfg, save, renderPartners, uid) {
   };
   // ---------- карточки
   function card(i, haveSet) {
-    const host = hostOf(i.url); const added = haveSet.has(host); const closed = !OPEN.has(i.status); const uf = unfit[host];
+    const host = hostOf(i.url); const hs = hostsOf(i); const added = hs.some((h) => haveSet.has(h)); const closed = !OPEN.has(i.status); const uf = hs.map((h) => unfit[h]).find(Boolean);
     const c = el('div', 'fcard' + (closed ? ' closed' : '') + (uf ? ' unfit' : '') + (state.sel.has(i.id) ? ' sel' : ''));
     const head = el('div', 'fhead'); const av = el('div', 'av'); const h = hue(i.genre);
     av.style.background = `linear-gradient(135deg,hsl(${h} 78% 60%),hsl(${(h + 45) % 360} 80% 52%))`; av.textContent = (i.name.trim()[0] || '?').toUpperCase(); head.appendChild(av);
@@ -153,7 +155,8 @@ export function initCatalog(getCfg, save, renderPartners, uid) {
     const bd = el('div', 'fbadges'); const p = i.pr;
     if (p.tb) bd.appendChild(el('span', 'bd ok', 'тема + баннер')); if (p.mtb) bd.appendChild(el('span', 'bd blue', 'только баннер'));
     if (p.vip) bd.appendChild(el('span', 'bd vip', 'VIP')); if (p.min) bd.appendChild(el('span', 'bd warn', `актив от ${p.min}`)); if (p.cond) bd.appendChild(el('span', 'bd warn', 'с условиями'));
-    if (p.none) bd.appendChild(el('span', 'bd gray', 'без партнёрства')); if (!bd.children.length) bd.appendChild(el('span', 'bd gray', 'партнёрство не указано'));
+    if (i.mayak) bd.appendChild(el('span', 'bd blue', 'есть на Маяке'));
+    if (p.none) bd.appendChild(el('span', 'bd gray', 'без партнёрства')); if (!(p.tb || p.mtb || p.vip || p.min || p.cond || p.none)) bd.appendChild(el('span', 'bd gray', 'партнёрство не указано'));
     c.appendChild(bd);
     if (i.comment) c.appendChild(el('div', 'fnote', i.comment));
     if (uf) { const ub = el('div', 'unfitb', 'Не подходит: ' + uf.label); ub.appendChild(el('small', '', 'проверено ботом ' + new Date(uf.ts).toLocaleDateString('ru-RU') + (uf.reason ? ' · ' + uf.reason.slice(0, 120) : ''))); c.appendChild(ub); }
@@ -177,7 +180,7 @@ export function initCatalog(getCfg, save, renderPartners, uid) {
     const cfg = getCfg(); const our = cfg.exchange.our || {};
     if (!our.nick && !confirm('Во вкладке «Партнёры» не заполнен ник PR-аккаунта. Партнёры добавятся без ника — потом впишите его в каждом. Продолжить?')) return;
     const h = have(); let n = 0;
-    for (const id of ids) { const i = CATALOG.find((x) => x.id === id); if (!i) continue; const host = hostOf(i.url); if (h.has(host) || (ids.length > 1 && unfit[host])) continue;
+    for (const id of ids) { const i = CATALOG.find((x) => x.id === id); if (!i) continue; const host = hostOf(i.url); const hs = hostsOf(i); if (hs.some((x) => h.has(x)) || (ids.length > 1 && hs.some((x) => unfit[x]))) continue;
       cfg.exchange.partners.push({ id: uid(), name: i.name, url: new URL(i.url).origin, engine: guessEngine(host), nick: our.nick || '', password: our.password || '', adThread: '', codeIndex: 1, repeatDays: 0, catalogId: i.id });
       h.add(host); n++; state.sel.delete(id); }
     save(); renderPartners(); draw(); toast(n ? `Добавлено партнёров: ${n}. Они появились на вкладке «Партнёры».` : 'Эти форумы уже в списке партнёров.');
@@ -193,6 +196,6 @@ export function initCatalog(getCfg, save, renderPartners, uid) {
   $('catMore').onclick = () => { state.shown += PAGE; drawResults(); };
   $('catNone').onclick = () => { state.sel.clear(); drawResults(); drawSel(); };
   $('catAdd').onclick = () => addPartners([...state.sel]);
-  $('catMeta').textContent = `Каталог: ${CATALOG_META.count} форумов · таблица от ${CATALOG_META.updated}`;
+  $('catMeta').textContent = `Каталог: ${CATALOG_META.count} форумов · обновлён ${CATALOG_META.updated} (таблица форумов + каталог Маяка)`;
   return { draw };
 }
