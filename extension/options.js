@@ -48,6 +48,17 @@ for (const [id, k] of Object.entries(OUR)) {
 const hue = (str) => { let h = 0; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const avatar = (name) => { const e = document.createElement('div'); e.className = 'av'; const h = hue(name);
   e.style.background = `linear-gradient(135deg,hsl(${h} 78% 60%),hsl(${(h + 45) % 360} 80% 52%))`; e.textContent = (String(name).trim()[0] || '?').toUpperCase(); return e; };
+$('exDelAll').onclick = async () => {
+  const n = cfg.exchange.partners.length;
+  if (!n) { alert('Список партнёров уже пуст.'); return; }
+  if (!confirm(`Удалить всех партнёров (${n})? Их логины и пароли тоже сотрутся. Историю отправок это не затрагивает.`)) return;
+  if (!confirm('Точно удалить? Потом можно добавить нужных заново из «Каталога форумов».')) return;
+  cfg.exchange.partners = [];
+  await save();
+  await patchRuntime({ partnerFlags: {}, exchangeState: {}, discovered: {}, adCache: {}, unfit: {} });
+  renderPartners(); if (catalog) catalog.draw();
+};
+
 async function renderPartners() {
   const body = $('partBody'); body.innerHTML = '';
   const ps = cfg.exchange.partners;
