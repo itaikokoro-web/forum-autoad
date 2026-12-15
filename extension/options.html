@@ -141,11 +141,15 @@
  .toast.show{opacity:1;transform:none}
  @media (max-width:980px){.cat-layout{grid-template-columns:1fr}.cat-filters{position:static;max-height:none}}
  @media (max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;padding:22px;gap:20px;border-right:0}.side-foot{display:none}nav{flex-direction:row;flex-wrap:wrap;gap:14px}.main{padding:24px}.grid{grid-template-columns:1fr}.tiles{gap:28px}}
+ .cban{display:flex;gap:14px;align-items:flex-start;padding:14px 18px;margin:0 0 18px;border:1px solid var(--line);border-left:3px solid var(--acc,#8a6d3b);background:var(--card,transparent)}
+ .cban.warn{border-left-color:#c9892b} .cban.bad{border-left-color:var(--bad,#b4413a)}
+ .cban p{margin:0;flex:1;white-space:pre-wrap} .cban button{flex:none}
 </style></head><body><div class="app"><aside class="side">
  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg></div><div><b>Автореклама</b><small>взаимопиар для форумов</small></div></div>
  <nav id="nav"><button data-t="ex" class="on"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c.3-3.2 2.6-5 6-5s5.7 1.8 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3 0 5.6 1.5 6 5"/></svg>Партнёры</button><button data-t="cat"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Каталог форумов</button><button data-t="text"><svg viewBox="0 0 24 24"><path d="M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20zM14.5 7.5l3 3"/></svg>Текст рекламы</button><button data-t="log"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>Журнал</button><button data-t="more"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Ещё</button></nav>
  <div class="side-foot"><div class="themes" aria-label="Тема оформления"><button data-theme-set="light">светлая</button><button data-theme-set="dark">тёмная</button><button data-theme-set="auto">авто</button></div><div id="ver"></div></div></aside>
 <main class="main">
+<div id="cloudBanners"></div>
 
 <section id="s-ex" class="on">
  <div class="page-h"><div><h2>Партнёры</h2><p>PR-аккаунт заходит на форум партнёра, забирает его рекламу, размещает у вас, а вашу — у него.</p></div></div>
@@ -232,6 +236,11 @@
 
 <section id="s-more">
   <div class="page-h"><div><h2>Ещё</h2><p>Настройки бота: когда и как он работает, что делать с капчей и паузами, резервная копия.</p></div></div>
+  <div class="card" id="accCard"><b>Аккаунт</b>
+   <p class="hint">Ваш ID — по нему вас узнают в кабинете разработчика (например, при оплате подписки). Расширение сообщает в кабинет только: этот ID, название и адрес «Нашего форума», версию, число партнёров и итоги прогонов (сколько удачно, сколько неудач и на каких форумах). Логины, пароли и тексты реклам никуда не отправляются.</p>
+   <div style="margin:10px 0 6px;font:300 16px var(--sans)">ID: <b id="accId" style="user-select:all">—</b> <button id="accCopy" style="margin-left:8px">Скопировать</button></div>
+   <div id="accInfo" class="hint"></div>
+  </div>
   <div class="card" id="updCard"><b>Обновления</b>
    <p class="hint">Новые версии выходят на GitHub. Расширение может ставить их само, без скачивания и кнопки «Обновить» на странице расширений. Настройки, партнёры и история при обновлении сохраняются.</p>
    <div id="updOut" style="margin:10px 0 6px;font:300 16px var(--sans)">Версия <b id="updCur"></b></div>

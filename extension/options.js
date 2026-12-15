@@ -468,6 +468,33 @@ chrome.storage.onChanged.addListener((ch) => {
   if (ch.history && document.getElementById('s-rep').classList.contains('on')) renderReport();
 });
 
+
+// ---------- админ-кабинет: объявления, доступ, ID пользователя
+async function renderCloud() {
+  const rt = await getRuntime(); const c = rt.cloud || {};
+  if (rt.cloudId) $('accId').textContent = rt.cloudId;
+  const info = [];
+  if (c.ts) info.push('Связь с кабинетом: ' + new Date(c.ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }));
+  if (c.plan) info.push('Тариф: ' + (c.plan === 'free' ? 'бесплатный' : c.plan) + (c.paid_until ? ', оплачено до ' + new Date(c.paid_until).toLocaleDateString('ru-RU') : ''));
+  if (c.status === 'blocked') info.push('Доступ отключён' + (c.block_reason ? ': ' + c.block_reason : ''));
+  if (c.error && (!c.ts || c.errTs > c.ts)) info.push('Кабинет сейчас недоступен — бот работает как обычно.');
+  $('accInfo').textContent = info.join(' · ');
+  const box = $('cloudBanners'); box.innerHTML = '';
+  const seen = new Set(rt.cloudSeen || []);
+  const show = (cls, text, id) => {
+    const d = document.createElement('div'); d.className = 'cban ' + (cls || 'info');
+    const p = document.createElement('p'); p.textContent = text; d.appendChild(p);
+    if (id) { const b = document.createElement('button'); b.textContent = 'Понятно'; b.onclick = async () => { const r = await getRuntime(); await patchRuntime({ cloudSeen: [...new Set([...(r.cloudSeen || []), id])].slice(-200) }); d.remove(); }; d.appendChild(b); }
+    box.appendChild(d);
+  };
+  if (c.status === 'blocked') show('bad', 'Доступ к боту отключён разработчиком' + (c.block_reason ? ': ' + c.block_reason : '') + '. Ваш ID: ' + (rt.cloudId || '—'));
+  else if (c.settings && c.settings.require_plan === true && !(c.plan && c.plan !== 'free' && (!c.paid_until || new Date(c.paid_until) > new Date())))
+    show('warn', 'Для работы бота нужна подписка. Сообщите разработчику свой ID: ' + (rt.cloudId || '—'));
+  for (const a of (c.announcements || [])) if (!seen.has(a.id)) show(a.level, a.text, a.id);
+}
+$('accCopy').onclick = async () => { try { await navigator.clipboard.writeText($('accId').textContent); $('accCopy').textContent = 'Скопировано'; setTimeout(() => ($('accCopy').textContent = 'Скопировать'), 1500); } catch {} };
+chrome.storage.onChanged.addListener((ch) => { if (ch.runtime && JSON.stringify((ch.runtime.newValue || {}).cloud) !== JSON.stringify((ch.runtime.oldValue || {}).cloud)) renderCloud(); });
+
 async function init() {
   try { $('ver').textContent = 'Версия ' + chrome.runtime.getManifest().version; } catch {}
   cfg = await getConfig();
@@ -476,6 +503,7 @@ async function init() {
   cfg.exchange = cfg.exchange || {}; cfg.exchange.partners = cfg.exchange.partners || []; cfg.exchange.our = cfg.exchange.our || {};
   renderJobs(); renderTpls(); renderSettings(); renderOur(); renderPartners();
   catalog = initCatalog(() => cfg, save, renderPartners, uid);
+  renderCloud(); send({ type: 'cloudPing' }).then(renderCloud).catch(() => {});
 }
 init();
 

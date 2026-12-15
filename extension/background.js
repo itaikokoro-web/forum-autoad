@@ -5,6 +5,7 @@ import { Tabber } from './lib/runner.js';
 import { executeJob, sleep, clearBlockRules } from './lib/runner.js';
 clearBlockRules();
 import { render, hash } from './lib/spintax.js';
+import { cloudPing, cloudReport, cloudGate } from './lib/cloud.js';
 
 let busy = false;
 let stopRequested = false;
@@ -73,7 +74,11 @@ async function ensureAlarm() {
   const a = await chrome.alarms.get('tick');
   if (!a) chrome.alarms.create('tick', { periodInMinutes: 1, delayInMinutes: 0.2 });
 }
-chrome.alarms.onAlarm.addListener((al) => { if (al.name === 'tick') { tick(); autoUpdateCheck(false); } });
+async function cloudTick(force) {   // отметка в админ-кабинете: при запуске и раз в 3 часа
+  try { const c = (await getRuntime()).cloud; if (force || !c || !c.ts || Date.now() - c.ts > 3 * 3600e3) await cloudPing(); } catch {}
+}
+cloudTick(false);
+chrome.alarms.onAlarm.addListener((al) => { if (al.name === 'tick') { tick(); autoUpdateCheck(false); cloudTick(false); } });
 
 // ---------- обновления с GitHub
 const UPD = { versionUrl: 'https://raw.githubusercontent.com/itaikokoro-web/forum-autoad/main/version.json', host: 'com.forum_autoad.updater' };
@@ -301,6 +306,7 @@ async function withLock(fn) {
 async function tick() {
   const rt = await getRuntime();
   if (!rt.enabled) return;
+  if (!(await cloudGate(async () => {}))) return;   // доступ отключён в кабинете: по расписанию молча не работаем
   await withLock(async () => {
     const cfg = await getConfig();
     const hist = await getHistory();
@@ -316,6 +322,9 @@ async function tick() {
 // Ручной запуск: обрабатывает всё, что «созрело», игнорируя активные часы.
 async function runNow({ dry, scope = 'all', count = 0 }) {
   count = Math.max(0, Math.floor(Number(count) || 0));
+  await cloudTick(true);
+  if (!(await cloudGate())) return;
+  const runStart = Date.now();
   const started = await withLock(async () => {
     stopRequested = false;
     await addLog((dry ? '— Пробный прогон (ничего не отправляется) —' : '— Публикация сейчас —') + (count ? ` Нужно обменов: ${count}.` : ''));
@@ -391,6 +400,11 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
       await sleep(1500 + Math.random() * 2500);
     }
     } finally { await dropPipe(); await runUpd({ active: false, current: '', endedAt: Date.now() }); }
+    try {   // итоги прогона — в админ-кабинет (без логинов, паролей и текстов)
+      const hh = (await getHistory()).filter((e) => e.kind === 'exchange' && e.ts >= runStart);
+      const fails = hh.filter((e) => !['ok', 'dry_run'].includes(e.status)).map((e) => { const f = flagFor(e); return { host: e.host, code: f ? f.code : e.status, label: f ? f.label : String(e.error || e.status).slice(0, 120) }; });
+      cloudReport({ dry, ok: okN, bad: badN, ms: Date.now() - runStart, partners: ((await getConfig()).exchange.partners || []).length, failures: fails });
+    } catch {}
     await addLog(stopRequested ? 'Остановлено.' : `Готово. Обработано тем: ${n}${count ? `, удачных обменов: ${okN} из ${count}` : ''}. Остальное опубликуется по расписанию.`);
     if (n === 0 && !stopRequested && scope !== 'jobs') {
       // ничего не запустилось: объясняем почему, а не молчим
@@ -417,6 +431,7 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
 }
 
 async function runOne(jobId, { dry, kind }) {
+  if (!(await cloudGate())) return;
   const started = await withLock(async () => {
     const cfg = await getConfig();
     if (kind === 'exchange') {
@@ -468,6 +483,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       case 'stop': stopRequested = true; sendResponse({ ok: true }); break;
       case 'clearBlocks': await patchRuntime({ blockedUntil: {}, nextAllowed: {} }); await addLog('Паузы по форумам сброшены.'); sendResponse({ ok: true }); break;
       case 'status': sendResponse(await status()); break;
+      case 'cloudPing': sendResponse(await cloudPing()); break;
       default: sendResponse({ error: 'unknown' });
     }
   })();

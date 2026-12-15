@@ -1,4 +1,7 @@
-import { CATALOG, CATALOG_META } from './lib/catalog.js';
+import { CATALOG as BASE, CATALOG_META } from './lib/catalog.js';
+import { applyCatalogPatch } from './lib/cloud.js';
+// рабочая копия каталога: базовый список + правки из админ-кабинета
+const CATALOG = BASE.slice();
 import { guessEngine } from './lib/engines.js';
 import { getRuntime, patchRuntime } from './lib/store.js';
 
@@ -32,7 +35,8 @@ const SORTS = {
   newest: ['Сначала новые', (a, b) => (b.year ?? 0) - (a.year ?? 0)],
   oldest: ['Сначала старые', (a, b) => (a.year ?? 9999) - (b.year ?? 9999)],
 };
-const HAY = new Map(CATALOG.map((i) => [i.id, norm([i.name, hostOf(i.url), i.genre, i.graphics, i.org, i.comment, i.alt, i.pr.raw, ...i.tags.map((t) => t.t)].join(' '))]));
+const hayOf = (i) => norm([i.name, hostOf(i.url), i.genre, i.graphics, i.org, i.comment, i.alt, (i.pr || {}).raw, ...(i.tags || []).map((t) => t.t)].join(' '));
+const HAY = new Map(CATALOG.map((i) => [i.id, hayOf(i)]));
 
 const state = { q: '', genre: null, f: {}, tags: new Set(), tagQ: '', live: true, tb: false, profiles: '', sort: 'visits', shown: PAGE, sel: new Set() };
 
@@ -56,8 +60,14 @@ export function initCatalog(getCfg, save, renderPartners, uid) {
   // форумы, которые бот убрал из партнёров как неподходящие (нет PR-аккаунта, тема закрыта, форум закрыт…)
   let unfit = {};
   const loadUnfit = async () => { unfit = (await getRuntime()).unfit || {}; };
-  loadUnfit().then(() => draw());
-  chrome.storage.onChanged.addListener((ch) => { if (ch.runtime) { const nv = (ch.runtime.newValue || {}).unfit || {}; if (JSON.stringify(nv) !== JSON.stringify(unfit)) { unfit = nv; drawResults(); } } });
+  const applyPatch = async () => {   // правки каталога из админ-кабинета
+    const patch = (((await getRuntime()).cloud || {}).settings || {}).catalog_patch;
+    const next = applyCatalogPatch(BASE, patch);
+    CATALOG.length = 0; CATALOG.push(...next); HAY.clear(); for (const i of CATALOG) HAY.set(i.id, hayOf(i));
+    $('catMeta').textContent = `Каталог: ${CATALOG.length} форумов · обновлён ${CATALOG_META.updated} (по каталогу Маяка)`;
+  };
+  Promise.all([loadUnfit(), applyPatch()]).then(() => draw());
+  chrome.storage.onChanged.addListener((ch) => { if (ch.runtime && JSON.stringify(((ch.runtime.newValue || {}).cloud || {}).settings) !== JSON.stringify(((ch.runtime.oldValue || {}).cloud || {}).settings)) applyPatch().then(() => draw()); if (ch.runtime) { const nv = (ch.runtime.newValue || {}).unfit || {}; if (JSON.stringify(nv) !== JSON.stringify(unfit)) { unfit = nv; drawResults(); } } });
 
   // ---------- вкладки жанров
   function drawGenres() {
@@ -195,6 +205,6 @@ export function initCatalog(getCfg, save, renderPartners, uid) {
   $('catMore').onclick = () => { state.shown += PAGE; drawResults(); };
   $('catNone').onclick = () => { state.sel.clear(); drawResults(); drawSel(); };
   $('catAdd').onclick = () => addPartners([...state.sel]);
-  $('catMeta').textContent = `Каталог: ${CATALOG_META.count} форумов · обновлён ${CATALOG_META.updated} (по каталогу Маяка)`;
+  if (!$('catMeta').textContent) $('catMeta').textContent = `Каталог: ${CATALOG.length} форумов · обновлён ${CATALOG_META.updated} (по каталогу Маяка)`;
   return { draw };
 }
