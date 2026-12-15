@@ -195,6 +195,6 @@ export function initCatalog(getCfg, save, renderPartners, uid) {
   $('catMore').onclick = () => { state.shown += PAGE; drawResults(); };
   $('catNone').onclick = () => { state.sel.clear(); drawResults(); drawSel(); };
   $('catAdd').onclick = () => addPartners([...state.sel]);
-  $('catMeta').textContent = `Каталог: ${CATALOG_META.count} форумов · обновлён ${CATALOG_META.updated} (таблица форумов + каталог Маяка)`;
+  $('catMeta').textContent = `Каталог: ${CATALOG_META.count} форумов · обновлён ${CATALOG_META.updated} (по каталогу Маяка)`;
   return { draw };
 }
