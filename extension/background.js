@@ -47,6 +47,10 @@ async function resetMemory1195() {
   await addLog('Обновление 1.19.5: сброшено запомненное (темы реклам, ники PR-входа, пометки неудач, блокировки). Партнёры и настройки сохранены.', 'warn');
 }
 
+// запуск при каждом старте сервис-воркера (onInstalled/onStartup срабатывают не всегда, напр. после перезагрузки расширения)
+resetMemory1195().catch((e) => console.warn('migr1195', e));
+migrateCopiedCreds().catch(() => {});
+
 chrome.runtime.onInstalled.addListener(async () => {
   await ensureAlarm();
   try { await migrateCopiedCreds(); } catch (e) { console.warn('migr1193', e); }
