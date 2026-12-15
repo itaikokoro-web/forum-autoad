@@ -1,0 +1,38 @@
+const $ = (id) => document.getElementById(id);
+const send = (m) => chrome.runtime.sendMessage(m);
+
+async function refresh() {
+  const s = await send({ type: 'status' });
+  if (!s) return;
+  $('toggle').textContent = s.enabled ? 'Выключить расписание' : 'Включить расписание';
+  $('toggle').className = s.enabled ? '' : 'pri';
+  const hrs = `${s.hours[0]}:00–${s.hours[1]}:00`;
+  const stEl = $('state'); stEl.textContent = s.busy ? 'работает…' : s.enabled ? 'включено' : 'выключено'; stEl.className = 'state' + (s.enabled || s.busy ? ' on' : '');
+  $('sOk').textContent = s.todayOk; $('sDue').textContent = s.due;
+  $('st').textContent = `Окно работы ${hrs}${s.activeNow ? '' : ' · сейчас вне окна'} · тем в расписании: ${s.jobs}`;
+  const { log } = await chrome.storage.local.get('log');
+  const lines = (log || []).slice(-30);
+  const box = $('lg');
+  box.innerHTML = '';
+  for (const l of lines) {
+    const d = document.createElement('div');
+    d.className = l.level === 'ok' ? 'ok' : l.level === 'bad' ? 'bad' : l.level === 'warn' ? 'warn' : '';
+    d.textContent = new Date(l.ts).toLocaleTimeString('ru-RU') + '  ' + l.text;
+    box.appendChild(d);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+$('toggle').onclick = async () => {
+  const s = await send({ type: 'status' });
+  await send({ type: 'toggle', enabled: !s.enabled });
+  refresh();
+};
+$('dry').onclick = async () => { await send({ type: 'runNow', dry: true }); };
+$('now').onclick = async () => {
+  if (confirm('Реально отправить сообщения на форумы (всё, что «созрело» по расписанию)?')) await send({ type: 'runNow', dry: false });
+};
+$('stop').onclick = () => send({ type: 'stop' });
+$('opts').onclick = () => chrome.runtime.openOptionsPage();
+chrome.storage.onChanged.addListener(refresh);
+refresh();

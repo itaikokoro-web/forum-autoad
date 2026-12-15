@@ -1,0 +1,30 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css"><script src="theme.js"></script>
+<style>
+ body{width:380px;overflow-x:hidden}
+ .top{padding:28px 26px 18px;display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid var(--b)}
+ .logo{display:none}
+ .top b{display:block;font:400 17px/1.2 var(--sans);letter-spacing:.26em;text-transform:uppercase} .top small{display:block;margin-top:8px;font:italic 300 13px var(--serif);color:var(--mut)}
+ .state{margin-left:auto;font:400 13px var(--sans);color:var(--mut);display:inline-flex;align-items:center;gap:7px;white-space:nowrap;padding-top:2px}
+ .state::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--b2)} .state.on{color:var(--ok)} .state.on::before{background:var(--ok)}
+ .body{padding:20px 26px 24px}
+ .stats{display:flex;gap:34px;margin-bottom:16px}
+ .stat{display:flex;align-items:baseline;gap:10px} .stat b{display:block;font:200 46px/1 var(--sans)} .stat span{font-size:13px;color:var(--mut);max-width:80px;line-height:1.25}
+ #st{font:italic 300 13.5px var(--serif);color:var(--mut);margin:0 0 16px}
+ .row{display:flex;gap:10px;margin:10px 0}.row button{flex:1;padding:9px 6px;font-size:14px}
+ #toggle{width:100%;padding:13px;font-size:15px}
+ #lg{height:130px;margin-top:16px}
+ .themes{display:flex;gap:16px;margin-top:16px;justify-content:flex-end}
+ .themes button{padding:0 0 2px;border:0;border-bottom:1px solid transparent;font:300 13px var(--sans);color:var(--mut)}
+ .themes button:hover{color:var(--t);border-bottom-color:var(--b2)} .themes button.on{color:var(--t);border-bottom-color:var(--t)}
+</style></head><body>
+<div class="top"><div class="logo">⇄</div><div><b>Автореклама</b><small>взаимопиар для форумов</small></div><div class="state" id="state">…</div></div>
+<div class="body">
+ <div class="stats"><div class="stat"><b id="sOk">–</b><span>опубликовано сегодня</span></div><div class="stat"><b id="sDue">–</b><span>готово к публикации</span></div></div>
+ <div id="st"></div>
+ <div class="row"><button id="toggle" class="pri">Включить расписание</button></div>
+ <div class="row"><button id="dry">Пробный прогон</button><button id="now">Опубликовать сейчас</button></div>
+ <div class="row"><button id="stop" class="danger">Стоп</button><button id="opts">Настройки</button></div>
+ <div id="lg" class="log"></div>
+ <div class="themes"><button data-theme-set="light">светлая</button><button data-theme-set="dark">тёмная</button><button data-theme-set="auto">авто</button></div>
+</div>
+<script type="module" src="popup.js"></script></body></html>

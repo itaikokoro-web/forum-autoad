@@ -1,0 +1,426 @@
+import { getConfig, setConfig, getHistory, addHistory, getRuntime, patchRuntime, addLog, hostOf } from './lib/store.js';
+import { pickJob, nextWait, dueReason, inActiveHours, dayStart, pickExchange, dueExchange, flagFor, activeFlag, REMOVE_CODES } from './lib/schedule.js';
+import { executeExchange, prepareExchange, publishExchange } from './lib/exchange.js';
+import { Tabber } from './lib/runner.js';
+import { executeJob, sleep, clearBlockRules } from './lib/runner.js';
+clearBlockRules();
+import { render, hash } from './lib/spintax.js';
+
+let busy = false;
+let stopRequested = false;
+
+async function setBadge(enabled) {
+  await chrome.action.setBadgeText({ text: enabled ? 'ON' : '' });
+  await chrome.action.setBadgeBackgroundColor({ color: '#16a34a' });
+}
+
+chrome.runtime.onInstalled.addListener(async () => {
+  await ensureAlarm();
+  try {   // 1.17: капчу больше не пропускаем, а зовём человека
+    const r = await getRuntime();
+    if (!r.migr117) { const c = await getConfig(); c.settings.captchaMode = 'wait'; await setConfig(c); await patchRuntime({ migr117: true }); }
+  } catch {}
+  const r = await getRuntime();
+  await setBadge(r.enabled);
+});
+chrome.runtime.onStartup.addListener(async () => {
+  await ensureAlarm();
+  setTimeout(() => autoUpdateCheck(true), 15000);
+  await setBadge((await getRuntime()).enabled);
+});
+async function ensureAlarm() {
+  const a = await chrome.alarms.get('tick');
+  if (!a) chrome.alarms.create('tick', { periodInMinutes: 1, delayInMinutes: 0.2 });
+}
+chrome.alarms.onAlarm.addListener((al) => { if (al.name === 'tick') { tick(); autoUpdateCheck(false); } });
+
+// ---------- обновления с GitHub
+const UPD = { versionUrl: 'https://raw.githubusercontent.com/itaikokoro-web/forum-autoad/main/version.json', host: 'com.forum_autoad.updater' };
+const newer = (a, b) => {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
+  return false;
+};
+const native = (msg) => new Promise((res) => {
+  try {
+    chrome.runtime.sendNativeMessage(UPD.host, msg, (r) => {
+      const e = chrome.runtime.lastError;
+      if (e) res({ ok: false, noHelper: /not found|forbidden|not allowed|access/i.test(e.message || ''), error: e.message });
+      else res(r || { ok: false, error: 'помощник не ответил' });
+    });
+  } catch (e) { res({ ok: false, noHelper: true, error: String(e?.message || e) }); }
+});
+async function checkUpdate({ install = false, auto = false } = {}) {
+  const cur = chrome.runtime.getManifest().version;
+  let info;
+  try {
+    const r = await fetch(UPD.versionUrl + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('GitHub ответил ' + r.status);
+    info = await r.json();
+  } catch (e) {
+    const out = { ok: false, cur, error: 'не удалось проверить: ' + (e?.message || e), ts: Date.now() };
+    await patchRuntime({ update: out }); return out;
+  }
+  const out = { ok: true, cur, latest: String(info.version || ''), notes: info.notes || '', has: newer(info.version || '0', cur), ts: Date.now() };
+  if (out.has && install) {
+    if (busy) out.error = 'бот сейчас работает: обновлюсь, когда он закончит';
+    else {
+      await addLog(`Обновляю расширение: ${cur} → ${info.version}…`);
+      const r = await native({ cmd: 'update', url: info.zip, version: info.version });
+      if (r.ok) {
+        await patchRuntime({ update: { ...out, installing: info.version } });
+        await addLog(`Файлы версии ${info.version} установлены, перезапускаю расширение.`, 'ok');
+        setTimeout(() => chrome.runtime.reload(), 500);
+        return { ...out, installing: info.version };
+      }
+      out.noHelper = !!r.noHelper;
+      out.error = r.noHelper ? 'помощник обновлений не установлен' : 'помощник: ' + (r.error || 'ошибка');
+      if (!auto || !r.noHelper) await addLog('Обновление не установлено: ' + out.error, 'warn');
+    }
+  }
+  await patchRuntime({ update: out });
+  return out;
+}
+async function autoUpdateCheck(force) {
+  try {
+    const rt = await getRuntime(); const cfg = await getConfig();
+    if (!force && Date.now() - ((rt.update || {}).ts || 0) < 6 * 3600e3) return;
+    await checkUpdate({ install: cfg.settings.autoUpdate !== false, auto: true });
+  } catch {}
+}
+
+function renderFor(cfg, job, hist) {
+  const tpl = cfg.templates[job.template];
+  if (tpl === undefined) throw new Error(`шаблон «${job.template}» не найден`);
+  const vars = { forum_name: job.forum, ...cfg.variables };
+  const prev = new Set(hist.filter((e) => e.jobId === job.id && e.status === 'ok' && e.hash).slice(-5).map((e) => e.hash));
+  let text = '', h = '';
+  for (let i = 0; i < 20; i++) {
+    text = render(tpl, vars);
+    h = hash(text);
+    if (!prev.has(h)) break;
+  }
+  return { text, hash: h };
+}
+
+// Замер скорости: считает успешные публикации и время, пока не набежит заданное число реклам
+async function benchTick(res, ms, dry) {
+  if (dry || res.status !== 'ok') return;
+  const rt = await getRuntime(); const b = rt.bench;
+  if (!b || !b.startedAt || b.finishedAt) return;
+  const nb = { ...b, count: b.count + 1, workMs: b.workMs + ms };
+  if (nb.count >= b.target) nb.finishedAt = Date.now();
+  await patchRuntime({ bench: nb });
+}
+
+async function runJob(job, { dry = false } = {}) {
+  const cfg = await getConfig();
+  const hist = await getHistory();
+  const host = hostOf(job.url);
+  let rendered;
+  try { rendered = renderFor(cfg, job, hist); }
+  catch (e) {
+    await addLog(`[!!!] ${job.forum}: ${e.message}`, 'bad');
+    await addHistory({ ts: Date.now(), jobId: job.id, forum: job.forum, host, thread: job.thread, status: 'error', error: e.message });
+    return { status: 'error' };
+  }
+  const log = (t, l) => addLog(t, l);
+  const t0 = Date.now();
+  const res = await executeJob(job, rendered.text, cfg, { dry, log });
+  const ms = Date.now() - t0;
+  await addHistory({
+    ts: Date.now(), jobId: job.id, forum: job.forum, host, thread: job.thread,
+    status: res.status, postUrl: res.postUrl || null, error: res.error || null, hash: rendered.hash, ms,
+  });
+  await benchTick(res, ms, dry);
+  const s = cfg.settings;
+  const rt = await getRuntime();
+  const now = Date.now();
+  const delay = (s.delayForumMin + Math.random() * Math.max(0, s.delayForumMax - s.delayForumMin)) * 1000;
+  const patch = {};
+  if (res.status !== 'dry_run' && res.status !== 'skipped_last_own') patch.nextAllowed = { ...rt.nextAllowed, [host]: now + delay };
+  if (res.status === 'captcha' || res.status === 'login_failed') {
+    patch.blockedUntil = { ...rt.blockedUntil, [host]: now + s.failurePauseHours * 3600 * 1000 };
+  }
+  await patchRuntime(patch);
+  const tag = { ok: '[OK ]', dry_run: '[DRY]' }[res.status] || '[!!!]';
+  await addLog(`${tag} ${job.forum} | ${job.thread} | ${res.status} ${res.postUrl || res.error || ''}`.trim(),
+    res.status === 'ok' ? 'ok' : res.status === 'dry_run' ? 'info' : 'bad');
+  if (res.status === 'login_failed') {
+    await addLog(`Войдите на форум «${job.forum}» в этом Chrome — расширение использует вашу сессию.`, 'warn');
+    if (cfg.settings.notify) chrome.notifications.create({ type: 'basic', iconUrl: 'icons/128.png', title: 'Нужен вход на форум', message: `Войдите на «${job.forum}» в Chrome.` });
+  }
+  return res;
+}
+
+async function runExchange(partner, { dry = false, prepP = null, ourTab = null } = {}) {
+  const cfg = await getConfig();
+  const host = hostOf(partner.url);
+  const rt0 = await getRuntime();
+  const ourHost = hostOf(cfg.exchange.our.url);
+  let waited = 0;   // сколько стояли на паузах (в «работу бота» не входит)
+  const hooks = {
+    // пауза между постами на одном форуме (чтобы не словить флуд-контроль)
+    before: async (h) => {
+      const r = await getRuntime();
+      const w = (r.nextAllowed[h] || 0) - Date.now();
+      if (w > 0 && w < 12 * 60 * 1000) { await addLog(`Жду паузу на ${h}: ${Math.ceil(w / 1000)} с…`); await sleep(w + 500); waited += w + 500; }
+    },
+    after: async (h) => {
+      const r = await getRuntime();
+      const s = cfg.settings;
+      if (h === ourHost) {   // наш форум: короткая адаптивная пауза, при успехе потихоньку уменьшается до минимума
+        const lo = Math.max(1, Number(s.ourPauseMin) || 20);
+        const cur = Math.max(lo, Number(r.ourPauseSec) || lo);
+        const d = cur * (0.9 + Math.random() * 0.2) * 1000;
+        await patchRuntime({ nextAllowed: { ...r.nextAllowed, [h]: Date.now() + d }, ourPauseSec: Math.max(lo, cur - 2) });
+        return;
+      }
+      const d = (s.delayForumMin + Math.random() * Math.max(0, s.delayForumMax - s.delayForumMin)) * 1000;
+      await patchRuntime({ nextAllowed: { ...r.nextAllowed, [h]: Date.now() + d } });
+    },
+    // форум сказал «пишите реже»: увеличиваем паузу (но не выше максимума)
+    flood: async (h) => {
+      const r = await getRuntime(); const s = cfg.settings;
+      const lo = Math.max(1, Number(s.ourPauseMin) || 20); const hi = Math.max(lo, Number(s.ourPauseMax) || 180);
+      const next = Math.min(hi, Math.round(Math.max(lo, Number(r.ourPauseSec) || lo) * 1.5 + 5));
+      await addLog(`Пауза на нашем форуме: ${next} с.`, 'warn');
+      await patchRuntime({ ourPauseSec: next, nextAllowed: { ...r.nextAllowed, [h]: Date.now() + next * 1000 } });
+    },
+  };
+  const state = (rt0.exchangeState || {})[partner.id], discovered = (rt0.discovered || {})[partner.id];
+  let res; let t0 = Date.now(); let prepMs = 0;
+  if (prepP) {
+    const prep = await prepP;
+    t0 = Date.now();
+    if (prep.status !== 'ready') res = { status: prep.status, error: prep.error, extra: prep.extra };
+    else { prepMs = prep.prepMs || 0; res = await publishExchange(prep, partner, cfg, { dry, log: (t, l) => addLog(t, l), hooks, ourTab }); }
+  } else {
+    res = await executeExchange(partner, cfg, { dry, log: (t, l) => addLog(t, l), hooks, state, discovered, adCache: rt0.adCache });
+  }
+  const workMs = Math.max(0, Date.now() - t0 - waited) + prepMs;
+  const rt = await getRuntime();
+  const patch = {};
+  const ex = res.extra || {};
+  if (ex.discoveredThread) patch.discovered = { ...(rt.discovered || {}), [partner.id]: ex.discoveredThread };
+  if (ex.adFresh) patch.adCache = { ...(rt.adCache || {}), [partner.id]: { ...ex.adFresh, ts: Date.now() } };
+  const st = { ...(rt.exchangeState || {}) };
+  if (!dry) {
+    if (res.status === 'ok') delete st[partner.id];
+    else if (ex.ourPostUrl) st[partner.id] = { ourPostUrl: ex.ourPostUrl, ts: Date.now() };
+    patch.exchangeState = st;
+  }
+  if (res.status === 'captcha' || res.status === 'login_failed') {
+    patch.blockedUntil = { ...rt.blockedUntil, [host]: Date.now() + cfg.settings.failurePauseHours * 3600 * 1000 };
+  }
+  {   // пометка «пропускать»: нет PR-входа, нет темы, тема заполнена/закрыта и т. п.
+    const flags = { ...(rt.partnerFlags || {}) }; const fl = flagFor(res);
+    if (res.status === 'ok') delete flags[partner.id];
+    else if (fl) flags[partner.id] = { code: fl.code, label: fl.label, ts: Date.now(), until: Date.now() + fl.hours * 3600e3, host };
+    patch.partnerFlags = flags;
+    if (fl) await addLog(`    «${partner.name}» помечен: ${fl.label}; пропускаю до ${new Date(Date.now() + fl.hours * 3600e3).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.`, 'warn');
+    // форум для взаимопиара не годится: убираем из партнёров и помечаем в каталоге
+    if (fl && REMOVE_CODES.has(fl.code) && cfg.settings.autoRemoveBad !== false) {
+      const c2 = await getConfig(); const before = c2.exchange.partners.length;
+      const gone = c2.exchange.partners.find((x) => x.id === partner.id);
+      c2.exchange.partners = c2.exchange.partners.filter((x) => x.id !== partner.id);
+      if (c2.exchange.partners.length < before) {
+        await setConfig(c2);
+        patch.unfit = { ...(rt.unfit || {}), [host]: { code: fl.code, label: fl.label, reason: String(res.error || '').slice(0, 220), name: partner.name, ts: Date.now(), partner: gone } };
+        delete flags[partner.id];
+        await addLog(`    «${partner.name}» убран из партнёров: ${fl.label}. В каталоге он помечен как неподходящий.`, 'warn');
+      }
+    }
+  }
+  if (Object.keys(patch).length) await patchRuntime(patch);
+  await addHistory({
+    ts: Date.now(), kind: 'exchange', jobId: partner.id, forum: partner.name, host, thread: ex.partnerThread || partner.adThread || '',
+    status: res.status, postUrl: res.postUrl || null, ourPostUrl: ex.ourPostUrl || null, error: res.error || null, stage: ex.stage || null, ms: workMs,
+  });
+  await benchTick(res, workMs, dry);
+  const tag = { ok: '[OK ]', dry_run: '[DRY]' }[res.status] || '[!!!]';
+  await addLog(`${tag} Обмен с «${partner.name}»: ${res.status}${res.postUrl ? ' ' + res.postUrl : ''}${res.error ? ' ' + res.error : ''}`,
+    res.status === 'ok' ? 'ok' : res.status === 'dry_run' ? 'info' : 'bad');
+  if (dry && res.extra?.message) await addLog('Пробное сообщение для партнёра:\n' + res.extra.message, 'info');
+  if (res.status === 'login_failed' && cfg.settings.notify)
+    chrome.notifications.create({ type: 'basic', iconUrl: 'icons/128.png', title: 'Нужен вход PR-аккаунтом', message: res.error || '' });
+  return res;
+}
+
+async function withLock(fn) {
+  if (busy) return false;
+  const rt = await getRuntime();
+  if (rt.busyUntil > Date.now()) return false;
+  busy = true;
+  await patchRuntime({ busyUntil: Date.now() + 8 * 60 * 1000 });
+  try { await fn(); } finally { busy = false; await patchRuntime({ busyUntil: 0 }); }
+  return true;
+}
+
+async function tick() {
+  const rt = await getRuntime();
+  if (!rt.enabled) return;
+  await withLock(async () => {
+    const cfg = await getConfig();
+    const hist = await getHistory();
+    const rt2 = await getRuntime();
+    const now = Date.now();
+    const p = pickExchange(cfg, hist, rt2, now);
+    if (p) { await runExchange(p); return; }
+    const job = pickJob(cfg, hist, rt2, now);
+    if (job) await runJob(job);
+  });
+}
+
+// Ручной запуск: обрабатывает всё, что «созрело», игнорируя активные часы.
+async function runNow({ dry, scope = 'all', count = 0 }) {
+  count = Math.max(0, Math.floor(Number(count) || 0));
+  const started = await withLock(async () => {
+    stopRequested = false;
+    await addLog((dry ? '— Пробный прогон (ничего не отправляется) —' : '— Публикация сейчас —') + (count ? ` Нужно обменов: ${count}.` : ''));
+    const tried = new Set();
+    let n = 0, okN = 0, badN = 0;
+    if (scope !== 'jobs') {   // ход прогона для журнала: сколько нужно, сколько сделано
+      const c0 = await getConfig(), h0 = await getHistory(), r0 = await getRuntime(), t0 = Date.now();
+      const due = (c0.exchange.partners || []).filter((p) => !activeFlag(r0, p.id, t0) && !(((dry ? {} : r0.blockedUntil) || {})[hostOf(p.url)] > t0) && dueExchange(c0, p, h0, t0, 0, { ignoreDaily: count > 0 }) === null).length;
+      await patchRuntime({ run: { active: true, dry: !!dry, startedAt: t0, target: count ? Math.min(count, due) : Math.min(due, c0.settings.maxExchangesPerDay || due), want: count || 0, due, ok: 0, bad: 0, current: '' } });
+    }
+    const runUpd = async (p) => { const r = await getRuntime(); if (r.run) await patchRuntime({ run: { ...r.run, ...p } }); };   // okN - сколько обменов этого прогона удалось (для «сделать N штук»)
+    // конвейер обменов: пока идёт пауза/публикация, следующие партнёры уже ищут тему, копируют код и проверяют вход
+    const pipe = []; let ourTab = null;
+    const startPrep = async (p, cfg, rt) => {
+      const prepP = prepareExchange(p, cfg, {
+        dry, log: (t, l) => addLog(t, l),
+        state: (rt.exchangeState || {})[p.id], discovered: (rt.discovered || {})[p.id], adCache: rt.adCache,
+      }).catch((e) => ({ status: 'error', error: String(e?.message || e), extra: {} }));
+      pipe.push({ p, prepP });
+    };
+    const dropPipe = async () => {
+      while (pipe.length) { const it = pipe.shift(); try { const pr = await it.prepP; if (pr.status === 'ready') await pr.tp.close(); } catch {} }
+      if (ourTab) { try { await ourTab.close(); } catch {} ourTab = null; }
+    };
+    try {
+    for (let i = 0; i < 100 && !stopRequested; i++) {
+      const cfg = await getConfig();
+      const hist = await getHistory();
+      const rt = await getRuntime();
+      const now = Date.now();
+      const rtx = dry ? { ...rt, nextAllowed: {}, blockedUntil: {} } : rt;
+      if (scope !== 'jobs') {
+        let ahead = Math.max(0, Math.min(4, Number(cfg.settings.prefetch ?? 2)));
+        if (cfg.settings.captchaMode === 'wait') ahead = Math.min(ahead, 1);   // чтобы не звать вас к нескольким капчам сразу
+        while (pipe.length < ahead + 1) {
+          if (count && okN + pipe.length >= count) break;
+          const p = pickExchange(cfg, hist, rtx, now, { ignoreHours: true, exclude: tried, pending: pipe.length, ignoreDaily: count > 0 });
+          if (!p) break;
+          tried.add(p.id); await startPrep(p, cfg, rt);
+        }
+        if (pipe.length) {
+          const it = pipe.shift();
+          if (!ourTab) { ourTab = new Tabber(cfg.settings.navTimeoutSec * 1000, cfg.settings.lightMode !== false); await ourTab.init(); }
+          await runUpd({ current: it.p.name });
+          const rr = await runExchange(it.p, { dry, prepP: it.prepP, ourTab }); n++;
+          if (rr && (rr.status === 'ok' || rr.status === 'dry_run')) okN++; else badN++;
+          await runUpd({ ok: okN, bad: badN, current: '' });
+          await sleep(300 + Math.random() * 700); continue;
+        }
+      }
+      const job = scope === 'exchange' ? null : pickJob(cfg, hist, rtx, now, { ignoreHours: true, exclude: tried });
+      if (!job) {
+        // есть «созревшие» темы, но форум ещё на паузе между постами - подождём (до 10 минут)
+        const w = dry ? null : nextWait(cfg, hist, rt, now, tried);
+        if (w !== null && w <= 10 * 60 * 1000) {
+          await addLog(`Жду паузу между постами на форуме: ${Math.ceil(w / 1000)} с…`);
+          await sleep(w + 1000);
+          continue;
+        }
+        break;
+      }
+      tried.add(job.id);
+      await runJob(job, { dry });
+      n++;
+      await sleep(1500 + Math.random() * 2500);
+    }
+    } finally { await dropPipe(); await runUpd({ active: false, current: '', endedAt: Date.now() }); }
+    await addLog(stopRequested ? 'Остановлено.' : `Готово. Обработано тем: ${n}${count ? `, удачных обменов: ${okN} из ${count}` : ''}. Остальное опубликуется по расписанию.`);
+    if (n === 0 && !stopRequested && scope !== 'jobs') {
+      // ничего не запустилось: объясняем почему, а не молчим
+      try {
+        const cfg = await getConfig(), hist = await getHistory(), rt = await getRuntime(), now = Date.now();
+        const ps = cfg.exchange.partners || [];
+        if (!ps.length) await addLog('Партнёров нет: добавьте их во вкладке «Партнёры» или в «Каталоге форумов».', 'warn');
+        else {
+          const by = {};
+          for (const p of ps) {
+            const blocked = (rt.blockedUntil || {})[hostOf(p.url)] > now;
+            const fl = activeFlag(rt, p.id, now); if (fl) { by['пропускается: ' + fl.label] = (by['пропускается: ' + fl.label] || 0) + 1; continue; }
+            const r = dry ? dueExchange(cfg, p, hist, now, 0, { ignoreDaily: count > 0 }) : (blocked ? 'на паузе (капча или антифлуд)' : dueExchange(cfg, p, hist, now, 0, { ignoreDaily: count > 0 }));
+            if (r) by[r] = (by[r] || 0) + 1;
+          }
+          const lim = cfg.settings.maxExchangesPerDay || 6;
+          const line = Object.entries(by).map(([k, v]) => `${v} — ${k}`).join('; ');
+          await addLog(`Обмены не запущены. Партнёров ${ps.length}: ${line || 'причина неясна'}.` + (by['дневной лимит обменов'] ? ` Лимит обменов в сутки сейчас ${lim}: поднимите его в «Ещё» → «Обмены с партнёрами».` : ''), 'warn');
+        }
+      } catch {}
+    }
+  });
+  if (!started) await addLog('Уже идёт другая задача, подождите.', 'warn');
+}
+
+async function runOne(jobId, { dry, kind }) {
+  const started = await withLock(async () => {
+    const cfg = await getConfig();
+    if (kind === 'exchange') {
+      const p = cfg.exchange.partners.find((x) => x.id === jobId);
+      if (!p) return;
+      await addLog(`— ${dry ? 'Проба обмена' : 'Обмен'}: ${p.name} —`);
+      await runExchange(p, { dry });
+      return;
+    }
+    const job = cfg.jobs.find((j) => j.id === jobId);
+    if (!job) return;
+    await addLog(`— ${dry ? 'Проба' : 'Публикация'}: ${job.forum} —`);
+    await runJob(job, { dry });
+  });
+  if (!started) await addLog('Уже идёт другая задача, подождите.', 'warn');
+}
+
+async function status() {
+  const cfg = await getConfig();
+  const hist = await getHistory();
+  const rt = await getRuntime();
+  const now = Date.now();
+  const d0 = dayStart(now, cfg.settings.timezone);
+  const todayOk = hist.filter((e) => e.status === 'ok' && e.ts >= d0).length;
+  const due = cfg.jobs.filter((j) => dueReason(cfg, j, hist, now) === null).length +
+    (cfg.exchange.partners || []).filter((p) => dueExchange(cfg, p, hist, now) === null).length;
+  return {
+    enabled: rt.enabled, busy: busy || rt.busyUntil > now, todayOk, due, jobs: cfg.jobs.length + (cfg.exchange.partners || []).length,
+    activeNow: inActiveHours(now, cfg.settings), hours: cfg.settings.activeHours,
+  };
+}
+
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  (async () => {
+    switch (msg.type) {
+      case 'toggle': {
+        await patchRuntime({ enabled: !!msg.enabled });
+        await setBadge(!!msg.enabled);
+        await addLog(msg.enabled ? 'Работа по расписанию ВКЛЮЧЕНА (Chrome должен быть открыт).' : 'Работа по расписанию выключена.');
+        if (msg.enabled) tick();
+        sendResponse(await status());
+        break;
+      }
+      case 'checkUpdate': sendResponse(await checkUpdate({ install: !!msg.install })); break;
+      case 'helperPing': sendResponse(await native({ cmd: 'ping' })); break;
+      case 'unflag': { const r = await getRuntime(); const f = { ...(r.partnerFlags || {}) }; if (msg.all) for (const k of Object.keys(f)) delete f[k]; else delete f[msg.id]; await patchRuntime({ partnerFlags: f }); sendResponse({ ok: true }); break; }
+      case 'runNow': runNow({ dry: !!msg.dry, scope: msg.scope || 'all', count: msg.count || 0 }); sendResponse({ started: true }); break;
+      case 'runJob': runOne(msg.jobId, { dry: !!msg.dry, kind: msg.kind }); sendResponse({ started: true }); break;
+      case 'stop': stopRequested = true; sendResponse({ ok: true }); break;
+      case 'clearBlocks': await patchRuntime({ blockedUntil: {}, nextAllowed: {} }); await addLog('Паузы по форумам сброшены.'); sendResponse({ ok: true }); break;
+      case 'status': sendResponse(await status()); break;
+      default: sendResponse({ error: 'unknown' });
+    }
+  })();
+  return true;
+});

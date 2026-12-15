@@ -1,0 +1,325 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Автореклама — настройки</title><link rel="stylesheet" href="ui.css"><script src="theme.js"></script>
+<style>
+ .app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+ .side{position:sticky;top:0;height:100vh;padding:48px 0 30px 38px;display:flex;flex-direction:column;gap:56px;border-right:1px solid var(--b)}
+ .brand{display:block} .logo{display:none}
+ .brand b{display:block;font:400 17px/1.2 var(--sans);letter-spacing:.22em;text-transform:uppercase;writing-mode:horizontal-tb}
+ .brand small{display:block;margin-top:12px;font:italic 300 13px/1.4 var(--serif);color:var(--mut)}
+ nav{display:flex;flex-direction:column;gap:2px}
+ nav button{display:flex;align-items:center;gap:12px;text-align:left;background:transparent;border:0;color:var(--mut);padding:11px 0;font:300 17px/1.2 var(--sans);letter-spacing:.03em;position:relative}
+ nav button svg{display:none}
+ nav button::before{content:"";width:6px;height:6px;border-radius:50%;background:transparent;flex:none;margin-left:-18px;margin-right:6px;transition:background .15s}
+ nav button:hover{color:var(--t);border:0}
+ nav button.on{color:var(--t);font-weight:400} nav button.on::before{background:var(--bad)}
+ .side-foot{margin-top:auto;font:300 12px var(--sans);letter-spacing:.12em;color:var(--mut)}
+ .themes{display:flex;gap:14px;margin-bottom:16px}
+ .themes button{padding:0 0 2px;border:0;border-bottom:1px solid transparent;font:300 13px var(--sans);letter-spacing:.04em;color:var(--mut)}
+ .themes button:hover{border-bottom-color:var(--b2);color:var(--t)} .themes button.on{color:var(--t);border-bottom-color:var(--t)}
+ .main{padding:50px 72px 100px 64px;max-width:1180px;width:100%}
+ section{display:none} section.on{display:block;animation:fade .25s ease}
+ @keyframes fade{from{opacity:0}to{opacity:1}}
+ .page-h{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:34px;flex-wrap:wrap}
+ .page-h h2{font-size:58px;line-height:1;font-weight:300;letter-spacing:.03em}
+ .page-h p{margin:14px 0 0;color:var(--mut);max-width:560px;font:italic 300 15px/1.6 var(--serif)}
+ .steps{display:flex;gap:30px;flex-wrap:wrap;margin:0 0 34px;padding:0;list-style:none;counter-reset:s;color:var(--mut);font-size:14px}
+ .steps li{counter-increment:s;display:flex;gap:9px}
+ .steps li::before{content:counter(s);color:var(--bad);font-weight:400}
+ .bar{display:flex;gap:12px;margin:20px 0;flex-wrap:wrap;align-items:center}
+ .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 34px}
+ .card>b:first-child{display:block;font:300 24px/1.2 var(--sans);letter-spacing:.02em;margin-bottom:6px}
+ dialog{border:1px solid var(--b2);padding:34px;width:600px;max-width:95vw;background:var(--card);color:var(--t);box-shadow:none}
+ dialog::backdrop{background:rgba(43,42,39,.4)}
+ dialog>form>b{font:300 30px var(--sans);display:block;margin-bottom:8px}
+ .two{display:flex;gap:18px} .two>div{flex:1}
+ .chk{display:flex;align-items:center;gap:11px;margin:12px 0;color:var(--t);font:300 14.5px var(--sans)} .chk input{width:auto}
+ #tplList button{display:block;width:100%;text-align:left;margin-bottom:-1px;border-color:var(--b)} #tplList button.on{background:var(--t);color:var(--bg);border-color:var(--t)}
+ #lg{height:64vh} #prev{white-space:pre-wrap;background:var(--bg2);padding:14px;min-height:90px}
+ .fgrp{margin:8px 0} .ftitle{font:400 12.5px var(--sans);letter-spacing:.05em;color:var(--mut);margin:8px 0 5px} .ftitle.sub{margin-top:10px}
+ .chip{padding:3px 12px;font-size:13px;margin:0 6px 6px 0}
+ .chip.on{background:var(--t);color:var(--bg);border-color:var(--t)}
+ .pill{display:inline-block;font-size:12px;color:var(--ok);margin-left:8px} .pill.warn{color:var(--warn)}
+ tr.grow td{background:var(--bg2);font:400 12.5px var(--sans);letter-spacing:.04em;color:var(--mut)}
+ #catList td{vertical-align:top} #filtBox{max-height:300px;overflow:auto}
+ #catList td a{text-decoration:none} #catList td a:hover{text-decoration:underline}
+ .empty{text-align:center;padding:44px;border:1px dashed var(--b2);color:var(--mut);font:italic 300 16px var(--serif)}
+ details summary .hint{font-size:14px}
+
+ /* партнёры */
+ .tiles{display:flex;gap:64px;margin-bottom:38px;padding-bottom:26px;border-bottom:1px solid var(--b);flex-wrap:wrap}
+ .tile{display:flex;align-items:baseline;gap:14px}
+ .tile b{font:200 54px/1 var(--sans);letter-spacing:-.01em}
+ .tile span{font-size:14px;color:var(--mut);max-width:90px;line-height:1.25}
+ .tile.bad b{color:var(--bad)}
+ .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:26px}
+ .pcard{background:var(--card);border:1px solid var(--b);padding:26px 26px 20px;display:flex;flex-direction:column;gap:18px;transition:border-color .2s}
+ .pcard:hover{border-color:var(--b2)}
+ .pcard.failed{border-color:color-mix(in srgb,var(--bad) 45%,var(--b))}
+ .phead{display:flex;align-items:center;gap:18px}
+ .av{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;font:300 20px var(--sans);background:transparent !important;color:var(--mut) !important;border:1px solid var(--b2);box-shadow:none !important}
+ .pcard.okc .av{border-color:var(--ok);color:var(--ok) !important}
+ .pcard.failed .av{border-color:var(--bad);color:var(--bad) !important}
+ .ptitle{min-width:0;flex:1} .ptitle b{display:block;font:400 22px/1.2 var(--sans);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .ptitle a{font-size:13px;color:var(--mut);text-decoration:none;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px} .ptitle a:hover{color:var(--t);text-decoration:underline}
+ .phead>.tag{align-self:flex-start;margin-top:4px}
+ .pmeta{display:block;margin:0}
+ .mchip{display:flex;align-items:baseline;gap:12px;font-size:14.5px;padding:3px 0;color:var(--t)}
+ .mchip i{font:300 13px var(--sans);font-style:normal;color:var(--mut);width:70px;flex:none;letter-spacing:.03em}
+ .pact{display:flex;gap:20px;flex-wrap:wrap;align-items:center;padding-top:6px;margin-top:auto}
+ .pact button{padding:0;border:0;border-bottom:1px solid var(--b2);font-size:14px} .pact button:hover{border-bottom-color:var(--t)}
+ .pact button.pri{padding:8px 22px;border:1px solid var(--t);order:-1;margin-right:4px} .pact button.pri:hover{opacity:.85}
+ .pact .danger{margin-left:auto;border-bottom-color:transparent;color:var(--mut)} .pact .danger:hover{color:var(--bad);border-bottom-color:var(--bad);background:transparent}
+ .gtag{display:inline-block;font:400 12.5px var(--sans);letter-spacing:.04em;padding:0;background:transparent !important;color:var(--bad) !important}
+ .pskip{margin:4px 0 18px;font:300 14px var(--sans);color:var(--mut)} .pskip b{font-weight:400;color:var(--t)} .pskip button{margin-left:10px}
+ .pcard.skipped{opacity:.72} .pcard.skipped:hover{opacity:1}
+ .skipb{border:1px dashed var(--b2);padding:12px 16px;font-size:14px;line-height:1.5;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap} .skipb b{font:500 14px var(--sans);letter-spacing:.02em} .skipb span{color:var(--mut);font-size:12.5px}
+ .flagtag{font:400 12px var(--sans);padding:2px 8px;border:1px solid var(--b2);color:var(--mut);white-space:nowrap}
+ .fail{background:var(--badS);padding:16px 18px;font-size:14px;line-height:1.55}
+ .fail-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap} .fail-h b{color:var(--bad);font:500 15px var(--sans);letter-spacing:.02em} .fail-w{font-size:12px;color:var(--mut)}
+ .fail-r{margin-top:6px} .fail-t{margin-top:10px;font:italic 300 14px/1.6 var(--serif);color:var(--mut)}
+ .fail details{margin-top:8px;font-size:12.5px;color:var(--mut)} .fail summary{cursor:pointer} .fail-raw{margin-top:4px;word-break:break-all;font:11.5px var(--mono)}
+ .fail-f{margin-top:10px;font-size:12px;color:var(--mut)}
+
+ /* замер */
+ .bn-big{display:flex;gap:44px;flex-wrap:wrap;align-items:baseline;margin:6px 0 14px}
+ .bn-big div b{display:block;font:200 34px/1 var(--sans);letter-spacing:-.01em} .bn-big div span{font-size:13px;color:var(--mut)}
+ .bn-line{height:2px;background:var(--b);margin:6px 0 12px} .bn-line i{display:block;height:2px;background:var(--t);transition:width .4s}
+ .bn-done b{color:var(--ok)}
+ /* каталог */
+ .cat-top{display:flex;gap:30px;margin-bottom:20px;align-items:flex-end}
+ .searchbox{position:relative;flex:1} .searchbox svg{position:absolute;left:0;top:50%;transform:translateY(-50%);width:20px;height:20px;fill:none;stroke:var(--mut);stroke-width:1.2}
+ .searchbox input{padding:12px 40px 12px 34px;font:200 28px var(--sans);letter-spacing:.02em;border-bottom:1px solid var(--t)}
+ .searchbox button{position:absolute;right:0;top:50%;transform:translateY(-50%);padding:3px 8px;border:0;color:var(--mut)}
+ #catSort{width:210px;padding:8px 2px}
+ .fitem{border:1px solid var(--b2);padding:16px 20px;margin-bottom:12px}.fitem .fh{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.fitem .fn{font:400 17px var(--sans)}.fitem .ft{font:300 12px var(--sans);color:var(--mut)}.fitem .fr{margin:8px 0 4px}.fitem .fk{font:italic 300 14px 'Noto Serif',serif;color:var(--mut)}.fitem .fm{font:400 12px 'IBM Plex Mono',monospace;color:var(--mut);margin-top:8px;word-break:break-all}.fitem .fb{display:inline-block;font:400 12px var(--sans);padding:2px 8px;border:1px solid var(--acc,#b5362a);color:var(--acc,#b5362a);margin-right:8px}
+ .gtabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:30px;scrollbar-width:thin}
+ .gtab{display:flex;align-items:baseline;gap:7px;white-space:nowrap;border:0;border-bottom:1px solid transparent;padding:6px 12px;font:300 16px var(--sans);color:var(--mut)}
+ .gtab em{font:300 12px var(--sans);font-style:normal}
+ .gtab:hover{color:var(--t);border-color:transparent;border-bottom-color:var(--b2)}
+ .gtab.on{color:var(--t);font-weight:400;border-bottom-color:var(--t)}
+ .cat-layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:48px;align-items:start}
+ .cat-filters{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding:0 12px 8px 0}
+ .tgl{padding:6px 0 14px;border-bottom:1px solid var(--b)}
+ .sw{display:flex;align-items:center;gap:12px;margin:8px 0;color:var(--t);font:300 14.5px var(--sans);cursor:pointer} .sw input{display:none}
+ .sw i{width:30px;height:16px;border-radius:99px;border:1px solid var(--b2);position:relative;flex:none} .sw i::after{content:"";position:absolute;left:3px;top:3px;width:8px;height:8px;border-radius:50%;background:var(--mut);transition:transform .15s}
+ .sw input:checked+i{border-color:var(--t)} .sw input:checked+i::after{transform:translateX(14px);background:var(--t)}
+ .prof{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--b);font:300 14.5px var(--sans);color:var(--t)} .prof input{width:70px;padding:4px 2px}
+ .fsec{border-bottom:1px solid var(--b);padding:2px 0}
+ .fsec summary{cursor:pointer;padding:12px 0;font:400 14.5px var(--sans);letter-spacing:.02em;list-style:none;display:flex;justify-content:space-between;align-items:center}
+ .fsec summary::-webkit-details-marker{display:none} .fsec summary::after{content:"+";color:var(--mut);font-weight:200;font-size:18px} .fsec[open] summary::after{content:"−"}
+ .ck{display:flex;align-items:center;gap:10px;margin:0;padding:4px 0;font:300 14px var(--sans);color:var(--t);cursor:pointer}
+ .ck span{flex:1} .ck em{font:300 12px var(--sans);font-style:normal;color:var(--mut)} .ck.on span{font-weight:500}
+ .tagq{margin:4px 0 8px;font-size:14px} .taglist{padding-bottom:8px} .gsub{font:400 12px var(--sans);letter-spacing:.05em;color:var(--mut);margin:12px 0 2px}
+ .activebar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:22px}
+ .found{margin-right:10px;font:italic 300 17px var(--serif);color:var(--mut)}
+ .achip{display:inline-flex;align-items:center;gap:8px;padding:3px 6px 3px 12px;font-size:13px;border-radius:99px} .achip i{font-style:normal;width:16px;text-align:center}
+ .achip:hover{background:var(--t);color:var(--bg);border-color:var(--t)}
+ button.link{border:0;background:transparent;color:var(--t);padding:4px 6px;font-size:14px;text-decoration:underline;text-underline-offset:4px} button.link.right{margin-left:auto}
+ .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:22px}
+ .fcard{display:flex;flex-direction:column;gap:14px;background:var(--card);border:1px solid var(--b);padding:22px;transition:border-color .2s}
+ .fcard:hover{border-color:var(--b2)}
+ .fcard.sel{border-color:var(--t)} .fcard.closed{opacity:.55} .fcard.unfit{opacity:.6} .fcard.unfit:hover{opacity:1} .unfitb{font-size:13px;line-height:1.45;color:var(--bad)} .unfitb small{display:block;color:var(--mut);margin-top:2px}
+ .runbox{border:1px solid var(--b2);background:var(--card);padding:20px 24px;margin:0 0 26px} .runtop{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap} .runbig{font:200 40px var(--sans);letter-spacing:.01em} .runlbl{margin-left:10px;color:var(--mut);font:300 15px var(--sans)} .runside{color:var(--mut);font:300 14px var(--sans);text-align:right} .runbar{display:flex;height:4px;background:var(--b);margin:14px 0 10px;overflow:hidden} .runbar i{display:block;height:100%;background:var(--ok);transition:width .4s} .runbar i.bad{background:var(--bad);opacity:.55} .runnow{font:italic 300 14px var(--serif);color:var(--mut);min-height:1.4em}
+ .fhead{display:flex;gap:14px;align-items:center} .fhead .av{width:40px;height:40px;font-size:17px}
+ .ftitle2{min-width:0;flex:1} .ftitle2 a{display:block;font:400 18px/1.2 var(--sans);color:var(--t);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ftitle2 a:hover{text-decoration:underline}
+ .ftitle2 .host{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+ .pick{width:18px;height:18px;flex:none;cursor:pointer}
+ mark{background:transparent;color:inherit;box-shadow:inset 0 -1px 0 var(--bad);font-weight:400}
+ .ftags{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline} .stag{font-size:13px;color:var(--mut)} .stag::before{content:"· "} .stag.bad{color:var(--bad)}
+ .fstats{display:flex;flex-wrap:wrap;gap:3px 18px;font-size:14px} .fstats span{display:inline-flex;gap:6px;align-items:baseline} .fstats i{font-size:12.5px;color:var(--mut);font-style:normal}
+ .fbadges{display:flex;flex-wrap:wrap;gap:4px 14px} .bd{font-size:13px;display:inline-flex;align-items:center;gap:6px} .bd::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+ .bd.ok{color:var(--ok)} .bd.blue{color:#5d7a99} .bd.vip{color:var(--bad)} .bd.warn{color:var(--warn)} .bd.gray{color:var(--mut)}
+ @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .bd.blue{color:#8fb1d4}} :root[data-theme=dark] .bd.blue{color:#8fb1d4}
+ .fnote{font:italic 300 14px var(--serif);color:var(--mut)}
+ .fact{display:flex;gap:18px;margin-top:auto;padding-top:4px;align-items:center} .fact button,.fact .btn{padding:7px 18px;font-size:13.5px;text-align:center}
+ .fact .btn{border:1px solid var(--b2);color:var(--t);text-decoration:none;font-weight:400}
+ .fact .btn:hover{border-color:var(--t)}
+ .empty.wide{grid-column:1/-1}
+ .selbar{position:fixed;left:calc(232px + (100vw - 232px)/2);bottom:26px;transform:translate(-50%,120px);display:flex;gap:12px;align-items:center;background:var(--t);color:var(--bg);padding:12px 14px 12px 22px;transition:transform .25s ease;z-index:20}
+ .selbar.show{transform:translate(-50%,0)} .selbar *{white-space:nowrap} .selbar button:not(.pri){background:transparent;color:var(--bg);border-color:#ffffff55} .selbar button:not(.pri):hover{border-color:var(--bg)}
+ .selbar button.pri{background:var(--bg);color:var(--t);border-color:var(--bg)}
+ .toast{position:fixed;right:30px;bottom:100px;background:var(--t);color:var(--bg);padding:14px 22px;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;z-index:30;max-width:360px}
+ .toast.show{opacity:1;transform:none}
+ @media (max-width:980px){.cat-layout{grid-template-columns:1fr}.cat-filters{position:static;max-height:none}}
+ @media (max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;padding:22px;gap:20px;border-right:0}.side-foot{display:none}nav{flex-direction:row;flex-wrap:wrap;gap:14px}.main{padding:24px}.grid{grid-template-columns:1fr}.tiles{gap:28px}}
+</style></head><body><div class="app"><aside class="side">
+ <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg></div><div><b>Автореклама</b><small>взаимопиар для форумов</small></div></div>
+ <nav id="nav"><button data-t="ex" class="on"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c.3-3.2 2.6-5 6-5s5.7 1.8 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3 0 5.6 1.5 6 5"/></svg>Партнёры</button><button data-t="cat"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Каталог форумов</button><button data-t="text"><svg viewBox="0 0 24 24"><path d="M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20zM14.5 7.5l3 3"/></svg>Текст рекламы</button><button data-t="log"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>Журнал</button><button data-t="more"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Ещё</button></nav>
+ <div class="side-foot"><div class="themes" aria-label="Тема оформления"><button data-theme-set="light">светлая</button><button data-theme-set="dark">тёмная</button><button data-theme-set="auto">авто</button></div><div id="ver"></div></div></aside>
+<main class="main">
+
+<section id="s-ex" class="on">
+ <div class="page-h"><div><h2>Партнёры</h2><p>PR-аккаунт заходит на форум партнёра, забирает его рекламу, размещает у вас, а вашу — у него.</p></div></div>
+ <div class="tiles"><div class="tile"><b id="tPartners">0</b><span>партнёров</span></div><div class="tile"><b id="tTotal">0</b><span>обменов всего</span></div><div class="tile"><b id="tToday">0</b><span>обменов сегодня</span></div><div class="tile" id="tFailedTile"><b id="tFailed">0</b><span>требуют внимания</span></div></div>
+ <ol class="steps"><li>Заполните «Наш форум»</li><li>Добавьте партнёров или выберите в каталоге</li><li>«Пробный прогон», потом «Сделать обмены»</li><li>Красная плашка у партнёра подскажет, что исправить</li></ol>
+ <div class="card"><b>Наш форум</b>
+  <div class="grid">
+   <div><label>Адрес форума</label><input id="oUrl" placeholder="https://наш.rusff.me"></div>
+   <div><label>Ник нашего PR-аккаунта</label><input id="oNick"></div>
+   <div><label>Пароль PR-аккаунта (необязательно: нужен, чтобы бот сам входил)</label><input id="oPass" type="password" autocomplete="new-password"></div>
+   <div><label>Наша тема рекламы (куда размещаем чужую рекламу)</label><input id="oThread" placeholder="https://наш.rusff.me/viewtopic.php?id=…"></div>
+  </div>
+  <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Дополнительно: название, движок, шаблон рекламы, текст сообщения партнёру</summary>
+  <div class="grid">
+   <div><label>Название нашего форума</label><input id="oName"></div>
+   <div><label>Название кнопки PR-входа у нас (если бот её не находит)</label><input id="oBtn"></div>
+   <div><label>Движок</label><select id="oEngine"><option value="rusff">rusff.me</option><option value="mybbru">mybb.ru</option><option value="mybb">MyBB (классический)</option></select></div>
+   <div><label>Шаблон НАШЕЙ рекламы (вкладка «Текст рекламы»)</label><select id="oTpl"></select></div>
+  </div>
+  <label>Сообщение для партнёра. Можно использовать: {{our_ad}} — наша реклама, {{partner_ad_link}} — где стоит их реклама у нас, {{partner_name}}</label>
+  <textarea id="oReply" rows="4"></textarea>
+  </details>
+ </div>
+ <div class="bar"><button class="pri" id="addPartner">+ Добавить партнёра</button>
+  <button id="exDry">Пробный прогон</button><span style="display:inline-flex;align-items:baseline;gap:8px;margin-left:10px"><span class="hint">Сколько обменов:</span><input id="exCount" type="number" min="1" max="500" value="10" style="width:64px"></span><button id="exNow">Сделать обмены</button><button id="exStop">Стоп</button></div>
+ <div class="pskip" id="partSkip"></div>
+ <div class="pgrid" id="partBody"></div>
+ <div class="empty" id="noPart" style="display:none">Партнёров пока нет.<br>Нажмите «Добавить партнёра» или выберите форумы в «Каталоге форумов».</div>
+ <p class="hint">Совет: чтобы бот не выходил из ваших личных аккаунтов, держите расширение в отдельном профиле Chrome, где вы входите только PR-аккаунтами.</p>
+</section>
+
+<section id="s-cat">
+ <div class="page-h"><div><h2>Каталог форумов</h2><p>Ищите форумы для взаимопиара: по названию, фандому или стране, отфильтруйте по жанру и условиям и добавляйте в партнёры.</p></div><span class="hint" id="catMeta"></span></div>
+ <div class="cat-top">
+  <div class="searchbox"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+   <input id="catQ" placeholder="Найти форум: название, фандом, страна, адрес…" autocomplete="off"><button id="catQClear" title="Очистить" style="display:none">✕</button></div>
+  <select id="catSort" title="Сортировка"></select>
+ </div>
+ <div class="gtabs" id="catGenres"></div>
+ <div class="cat-layout">
+  <aside class="cat-filters" id="catFilters"></aside>
+  <div class="cat-main"><div class="activebar" id="catActive"></div><div class="cgrid" id="catBody"></div>
+   <div style="text-align:center;margin:18px 0"><button id="catMore">Показать ещё</button></div></div>
+ </div>
+ <div class="selbar" id="selBar"><b id="selN"></b><button id="catNone">Снять выбор</button><button class="pri" id="catAdd">+ Добавить выбранные в партнёры</button></div>
+</section>
+
+
+
+<section id="s-text">
+ <div class="page-h"><div><h2>Текст рекламы</h2><p>Вставьте код вашей рекламы так, как он лежит в блоке «Код:» у вас на форуме. Больше ничего не нужно.</p></div></div>
+ <div class="card">
+  <label style="margin-top:0">Код вашей рекламы (BBCode)</label>
+  <textarea id="adCode" rows="9" spellcheck="false" placeholder="[align=center][url=https://ваш-форум.ru/][img]https://…/баннер.png[/img][/url][/align]"></textarea>
+  <p class="hint" id="adInfo"></p>
+  <p class="hint">Если у вас несколько баннеров (разных размеров), вставьте здесь тот, который хотите показывать партнёрам. У партнёров бот берёт первый код из их рекламной темы; если нужен второй, откройте партнёра → «Изменить» → «Какой по счёту блок «Код:» в первом сообщении брать».</p>
+ </div>
+ <details class="card"><summary><b>Дополнительно: вариации текста, переменные, несколько шаблонов</b></summary>
+ <div class="grid" style="margin-top:14px">
+  <div class="card"><b>Шаблоны</b><div id="tplList" style="margin-top:8px"></div>
+   <div class="bar"><button id="newTpl">+ Новый</button><button id="delTpl" class="danger">Удалить</button></div>
+   <label>Переменные (по одной в строке: ключ = значение). В тексте пишутся как {{ключ}}</label>
+   <textarea id="vars" rows="9" spellcheck="false"></textarea></div>
+  <div class="card"><label style="margin-top:0">Текст шаблона (BBCode). Варианты: {один|другой|третий}. Переменные: {{project}}. Работает, только если вы не пользуетесь простым полем выше.</label>
+   <textarea id="tplText" rows="12"></textarea>
+   <div class="bar"><button id="prevBtn">Показать случайный вариант</button><span class="hint" id="variants"></span></div>
+   <div id="prev"></div></div>
+ </div>
+ </details>
+</section>
+
+
+
+<section id="s-log"><div class="page-h"><div><h2>Журнал</h2><p>Что делает бот прямо сейчас и что уже сделал.</p></div></div><div class="runbox" id="runBox" style="display:none">
+  <div class="runtop"><div><span class="runbig" id="runCount">0 из 0</span><span class="runlbl" id="runLbl">обменов</span></div><div class="runside" id="runSide"></div></div>
+  <div class="runbar"><i id="runOk"></i><i id="runBad" class="bad"></i></div>
+  <div class="runnow" id="runNow"></div>
+</div>
+<div class="gtabs" id="logTabs"><button class="gtab on" data-lt="run">Ход работы</button><button class="gtab" data-lt="fails">Неудачи <em id="failCnt"></em></button></div>
+<div id="lt-run"><div class="bar"><button id="clrLog">Очистить</button></div><div id="lg" class="log"></div></div>
+<div id="lt-fails" style="display:none"><div class="bar"><button id="failCopy">Скопировать список</button><button id="failReset" class="danger" title="Удалить из истории все неудачи: список начнёт собираться заново, а паузы после ошибок снимутся">Сбросить список</button><label style="margin-left:14px"><input type="checkbox" id="failLast" checked> только последняя попытка по каждому форуму</label></div><div id="failList"></div></div></section>
+
+
+
+<section id="s-more">
+  <div class="page-h"><div><h2>Ещё</h2><p>Настройки бота: когда и как он работает, что делать с капчей и паузами, резервная копия.</p></div></div>
+  <div class="card" id="updCard"><b>Обновления</b>
+   <p class="hint">Новые версии выходят на GitHub. Расширение может ставить их само, без скачивания и кнопки «Обновить» на странице расширений. Настройки, партнёры и история при обновлении сохраняются.</p>
+   <div id="updOut" style="margin:10px 0 6px;font:300 16px var(--sans)">Версия <b id="updCur"></b></div>
+   <div class="bar"><button id="updCheck">Проверить обновления</button><button id="updInstall" class="pri" style="display:none">Обновить сейчас</button>
+    <label style="margin-left:14px"><input type="checkbox" id="autoUpdate"> обновляться автоматически (при запуске браузера и раз в 6 часов)</label></div>
+   <div id="updHelper" class="hint" style="margin-top:10px"></div>
+  </div>
+  <div class="card" id="benchCard"><b>Замер скорости</b>
+   <p class="hint">Бот считает успешно отправленные рекламы (обмены и простые публикации, пробные не считаются) и засекает время, пока не наберётся нужное число.</p>
+   <div class="bar"><label style="margin:0">Сколько реклам</label><input type="number" id="benchTarget" min="1" value="100" style="width:90px"><button class="pri" id="benchStart">Начать замер</button><button id="benchReset">Сбросить</button></div>
+   <div id="benchOut"></div>
+  </div>
+  <div class="card"><b>Обмены с партнёрами</b>
+   <div class="grid">
+    <div><label>Максимум обменов в сутки</label><input type="number" id="maxExchangesPerDay" min="1"></div>
+    <div><label>Сколько ждать загрузки страницы (сек)</label><input type="number" id="navTimeoutSec" min="10"></div>
+    <div><label>Пауза между публикациями на нашем форуме, от (сек)</label><input type="number" id="ourPauseMin" min="1"></div>
+    <div><label>до (сек): потолок, если форум просит писать реже</label><input type="number" id="ourPauseMax" min="1"></div>
+    <div><label>Готовить заранее партнёров (0 — по одному)</label><input type="number" id="prefetch" min="0" max="4"></div>
+    <div><label>Помнить код рекламы партнёра (часов, 0 — читать каждый раз)</label><input type="number" id="adCacheHours" min="0"></div>
+    <div style="grid-column:1/-1"><label>Как называется кнопка PR-входа (слова через |, можно регулярку). Для одного форума название можно задать в его карточке</label><input id="prLoginText"></div>
+   </div>
+   <label class="chk"><input type="checkbox" id="verifyNick"> Перед обменом проверять, что вошли именно PR-аккаунтом (по нику в шапке форума)</label>
+   <label class="chk"><input type="checkbox" id="autoRemoveBad"> Убирать из партнёров форумы, где нет PR-аккаунта, тема закрыта, форум закрыт, заморожен или на профилактике (в каталоге они помечаются «не подходит»)</label>
+   <label class="chk"><input type="checkbox" id="lightMode"> Лёгкий режим: не грузить картинки, видео и шрифты во вкладках бота (быстрее, меньше нагрузка)</label>
+  </div>
+  <div class="card"><b>Когда работать</b>
+   <div class="grid">
+    <div><label>Писать только с (час)</label><input type="number" id="h0" min="0" max="23"></div>
+    <div><label>до (час)</label><input type="number" id="h1" min="0" max="24"></div>
+    <div style="grid-column:1/-1"><label>Часовой пояс (по нему считаются часы), например Europe/Chisinau</label><input id="timezone"></div>
+   </div>
+   <p class="hint">Расписание работает, пока открыт Chrome.</p>
+  </div>
+  <div class="card"><b>Капча, паузы и уведомления</b>
+   <div class="grid">
+    <div><label>Если на форуме капча</label><select id="captchaMode"><option value="wait">Позвать меня: я решу капчу, дальше бот сам</option><option value="skip">Пропустить форум</option></select></div>
+    <div><label>Пауза форума после капчи или неудачного входа (часов)</label><input type="number" id="failurePauseHours" min="1"></div>
+   </div>
+   <label class="chk"><input type="checkbox" id="notify"> Показывать уведомления (капча, нужен вход)</label>
+   <div id="pausedBox" style="margin-top:10px"></div>
+   <div class="bar"><button id="clearBlocks2">Сбросить все паузы</button></div>
+   <p class="hint">Бот не обходит капчу и ничего не регистрирует.</p>
+  </div>
+  <div class="card"><b>Резервная копия</b>
+   <p class="hint">Все настройки, партнёры и шаблоны в одном файле. В файле лежат пароли, не передавайте его другим.</p>
+   <div class="bar"><button id="export">Сохранить настройки в файл</button><button id="import">Загрузить из файла</button><input type="file" id="file" accept=".json" style="display:none"></div>
+  </div>
+<details class="card"><summary><b>Отчёт (что и куда опубликовано)</b></summary><div id="s-rep"><div class="bar"><button id="repRefresh">Обновить</button><button id="csv">Сохранить в CSV (Excel)</button><span class="hint" id="repSum"></span></div>
+ <table><thead><tr><th>Время</th><th>Форум</th><th>Статус</th><th>Ссылка на пост / ошибка</th></tr></thead><tbody id="repBody"></tbody></table></div></details>
+<details class="card"><summary><b>Простые публикации (одна реклама в одну тему, без обмена)</b></summary><div id="s-jobs">
+ <div class="grid">
+  <div><label>Максимум постов в сутки (всего)</label><input type="number" id="maxPerDay" min="1"></div>
+  <div><label>Максимум постов в сутки на один форум</label><input type="number" id="maxPerForum" min="1"></div>
+  <div><label>Пауза между постами на одном форуме, от (сек)</label><input type="number" id="delayForumMin" min="5"></div>
+  <div><label>до (сек)</label><input type="number" id="delayForumMax" min="5"></div>
+ </div>
+ <label class="chk"><input type="checkbox" id="skipIfLastOwn"> Не писать, если последним в теме уже стоит мой пост (нужен «Ник» в теме)</label>
+ <p class="hint">Расширение работает в вашем Chrome: войдите на нужные форумы обычным образом, пароли здесь не нужны. Добавьте темы, где разрешена реклама.</p>
+ <div class="bar"><button class="pri" id="addJob">+ Добавить тему</button>
+  <button id="dryAll">Пробный прогон</button><button id="nowAll">Опубликовать сейчас</button><button id="stopAll">Стоп</button>
+  <button id="clearBlocks" title="Если форум встал на паузу после капчи/ошибки">Сбросить паузы форумов</button></div>
+ <table><thead><tr><th>Форум</th><th>Тема</th><th>Шаблон</th><th>Раз в, ч</th><th></th></tr></thead><tbody id="jobsBody"></tbody></table>
+ <p class="hint" id="noJobs" style="display:none">Пока пусто. Нажмите «Добавить тему».</p>
+</div></details>
+</section>
+
+<dialog id="pdlg"><form method="dialog" id="partForm">
+ <b id="pTitle">Партнёр</b>
+ <div class="two"><div><label>Адрес форума партнёра</label><input id="pUrl" placeholder="https://xxx.rusff.me" required></div><div><label>Название</label><input id="pName"></div></div>
+ <div class="two"><div><label>Движок</label><select id="pEngine"><option value="rusff">rusff.me</option><option value="mybbru">mybb.ru</option><option value="mybb">MyBB (классический)</option></select></div>
+  <div><label>Ник нашего PR-аккаунта у них</label><input id="pNick" required></div></div>
+ <div class="two"><div><label>Пароль PR-аккаунта (необязательно)</label><input id="pPass" type="password" autocomplete="new-password"></div>
+  <div><label>Повторять обмен раз в N дней (0 — один раз)</label><input id="pRepeat" type="number" min="0"></div></div>
+ <label>Название кнопки PR-входа на их форуме (если бот её не находит: например «pr» или «Реклама»)</label><input id="pBtn" placeholder="обычно писать не нужно">
+ <label>Адрес рекламной темы у партнёра (пусто — бот найдёт сам по словам «взаимопиар», «реклама»)</label><input id="pThread">
+ <label>Какой по счёту блок «Код:» в первом сообщении брать (если их несколько, обычно 1)</label><input id="pCode" type="number" min="1" value="1">
+ <div class="bar" style="justify-content:flex-end"><button type="button" id="pCancel">Отмена</button><button type="submit" class="pri">Сохранить</button></div>
+</form></dialog>
+
+<dialog id="dlg"><form method="dialog" id="jobForm">
+ <b id="dlgTitle">Тема для рекламы</b>
+ <label>Ссылка на тему, куда писать рекламу</label><input id="fThread" placeholder="https://xxx.rusff.me/viewtopic.php?id=123" required>
+ <div class="two"><div><label>Название форума (для отчёта)</label><input id="fForum"></div><div><label>Адрес форума</label><input id="fUrl" placeholder="https://xxx.rusff.me"></div></div>
+ <div class="two"><div><label>Движок</label><select id="fEngine"><option value="rusff">rusff.me</option><option value="mybbru">mybb.ru</option><option value="mybb">MyBB (классический)</option></select></div>
+  <div><label>Ваш ник на этом форуме</label><input id="fNick" placeholder="Ваш ник"></div></div>
+ <div class="two"><div><label>Шаблон текста</label><select id="fTpl"></select></div><div><label>Раз в N часов</label><input type="number" id="fEvery" min="1" step="1"></div></div>
+ <label>Свои селекторы (JSON, нужно только для нестандартных форумов)</label><input id="fOver" placeholder='{"message":"textarea#main-reply"}'>
+ <div class="bar" style="justify-content:flex-end"><button type="button" id="fCancel">Отмена</button><button type="submit" class="pri" id="fOk">Сохранить</button></div>
+</form></dialog>
+</main><div class="toast" id="toast"></div></div><script type="module" src="options.js"></script></body></html>
