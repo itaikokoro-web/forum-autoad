@@ -1,3 +1,4 @@
+import { startOmen } from './wishes.js';
 const $ = (id) => document.getElementById(id);
 const send = (m) => chrome.runtime.sendMessage(m);
 
@@ -36,3 +37,5 @@ $('stop').onclick = () => send({ type: 'stop' });
 $('opts').onclick = () => chrome.runtime.openOptionsPage();
 chrome.storage.onChanged.addListener(refresh);
 refresh();
+
+startOmen(document.getElementById('omenText'), document.getElementById('omen'));
