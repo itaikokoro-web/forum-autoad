@@ -16,24 +16,74 @@ export function fillForm(a) {
   const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
   const captcha = [...document.querySelectorAll(a.captchaSel)].some(vis) ||
     /just a moment|checking your browser|attention required/.test((document.title || '').toLowerCase());
-  const ta = document.querySelector(a.messageSel);
+  const vis0 = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const cands = [...document.querySelectorAll(a.messageSel)];
+  // на странице может быть несколько таких полей (скрытый шаблон, быстрый ответ): берём видимое, иначе то, что в форме с кнопкой
+  const ta = cands.find(vis0) || cands.find((el) => el.form && el.form.querySelector('input[type=submit], button[type=submit]')) || cands[0];
   const errEls = [...document.querySelectorAll(a.errorSel)].map((e) => e.innerText.trim()).filter(Boolean);
   if (!ta) {
     return { found: false, captcha, hasLoginForm: [...document.querySelectorAll(a.loginForm)].some((el) => !el.closest('#PRlogin, .prlogin-form, [id*=quick_login], .modal') && el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden'), url: location.href, title: document.title,
              error: errEls.join(' | ').slice(0, 500), bodyText: (document.body ? document.body.innerText : '').slice(0, 800) };
   }
-  ta.focus();
-  ta.value = a.text;
-  ta.dispatchEvent(new Event('input', { bubbles: true }));
-  ta.dispatchEvent(new Event('change', { bubbles: true }));
-  return { found: true, captcha, url: location.href };
+  document.querySelectorAll('[data-fa-msg]').forEach((e) => e.removeAttribute('data-fa-msg'));
+  ta.setAttribute('data-fa-msg', '1');
+  const setVal = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+  const form = ta.form || ta.closest('form');
+  // то же поле-дубликат в этой же форме (скрытое) тоже заполняем, чтобы форум не взял пустое
+  for (const el of [ta, ...(form ? [...form.querySelectorAll(a.messageSel)].filter((x) => x !== ta) : [])]) {
+    try { el.focus(); } catch {}
+    setVal.call(el, a.text);
+    for (const ev of ['input', 'change', 'keyup']) el.dispatchEvent(new Event(ev, { bubbles: true }));
+  }
+  return { found: true, captcha, url: location.href, visible: vis0(ta) };
 }
 
 export function clickSubmit(a) {
-  const b = document.querySelector(a.submitSel);
-  if (!b) return false;
-  b.click();
-  return true;
+  const ta = document.querySelector('[data-fa-msg]');
+  const form = ta && (ta.form || ta.closest('form'));
+  let b = (form && form.querySelector(a.submitSel)) || document.querySelector(a.submitSel);
+  if (!b && form) {   // нестандартная вёрстка: любая кнопка отправки этой формы, но не «Предпросмотр»
+    const bs = [...form.querySelectorAll('input[type=submit], button[type=submit], input[type=button], button')]
+      .filter((x) => !/предпросм|preview|просмотр|черновик|draft/i.test((x.value || '') + ' ' + (x.textContent || '') + ' ' + (x.name || '')));
+    b = bs.find((x) => /отправ|ответ|опубликов|submit|post|send|reply/i.test((x.value || '') + ' ' + (x.textContent || '') + ' ' + (x.name || '')))
+      || bs.find((x) => x.type === 'submit');
+  }
+  if (b) { b.click(); return true; }
+  if (form) { try { form.requestSubmit(); } catch { form.submit(); } return true; }
+  return false;
+}
+
+// Сколько символов сейчас в поле сообщения (проверка перед отправкой)
+export function messageLength() {
+  const ta = document.querySelector('[data-fa-msg]');
+  return ta ? (ta.value || '').length : -1;
+}
+
+// Запускается в мире страницы (world: 'MAIN'): визуальные редакторы форума (SCEditor у MyBB, CKEditor, TinyMCE, свои)
+// при отправке переписывают поле своим содержимым. Вписываем текст и в них. mode 'type' — «печатаем» как человек.
+export function syncEditors(a) {
+  const ta = document.querySelector('[data-fa-msg]'); if (!ta) return 'no-field';
+  const done = [];
+  const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  try { const $ = window.jQuery; if ($ && $.fn && $.fn.sceditor) { const i = $(ta).sceditor('instance'); if (i && i.val) { i.val(a.text); if (i.updateOriginal) i.updateOriginal(); done.push('sceditor'); } } } catch (e) {}
+  try { if (window.sceditor && window.sceditor.instance) { const i = window.sceditor.instance(ta); if (i) { i.val(a.text); if (i.updateOriginal) i.updateOriginal(); done.push('sceditor'); } } } catch (e) {}
+  try { if (window.CKEDITOR) for (const k in window.CKEDITOR.instances) { const i = window.CKEDITOR.instances[k]; if (i.element && i.element.$ === ta) { i.setData(a.text); i.updateElement(); done.push('ckeditor'); } } } catch (e) {}
+  try { if (window.tinymce && ta.id) { const ed = window.tinymce.get(ta.id); if (ed) { ed.setContent(a.text); ed.save(); done.push('tinymce'); } } } catch (e) {}
+  if (a.mode === 'type' && vis(ta)) {   // повтор: «печатаем», чтобы сработали все обработчики форума (счётчики символов и т. п.)
+    try { ta.focus(); ta.select(); document.execCommand('insertText', false, a.text); done.push('typed'); } catch (e) {}
+  }
+  if (!vis(ta)) {   // поле спрятано, а пишут в видимый блок редактора: вписываем и туда
+    const form = ta.form || ta.closest('form') || document;
+    const ce = [...form.querySelectorAll('[contenteditable=true], [contenteditable=""]')].find(vis);
+    const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>');
+    if (ce && !done.length) { ce.innerHTML = esc(a.text); ce.dispatchEvent(new Event('input', { bubbles: true })); done.push('contenteditable'); }
+    if (!done.length) for (const f of form.querySelectorAll('iframe')) {
+      try { const b = f.contentDocument && f.contentDocument.body; if (b && (b.isContentEditable || f.contentDocument.designMode === 'on')) { b.innerHTML = esc(a.text); done.push('iframe'); break; } } catch (e) {}
+    }
+  }
+  try { if (window.jQuery) window.jQuery(ta).val(a.text).trigger('input').trigger('keyup').trigger('change'); } catch (e) {}
+  if (!ta.value && a.text) ta.value = a.text;
+  return done.join(',') || 'plain';
 }
 
 export function analyzeResult(a) {
@@ -151,8 +201,16 @@ export function probeSession(a) {
 }
 
 export function fillLogin(a) {
-  const u = document.querySelector(a.userSel), p = document.querySelector(a.passSel);
+  const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  document.querySelectorAll('[data-fa-pass]').forEach((e) => e.removeAttribute('data-fa-pass'));
+  let u = document.querySelector(a.userSel), p = document.querySelector(a.passSel);
+  if (!u || !p) {   // нестандартная форма входа: видимое поле пароля и текстовое поле перед ним в той же форме
+    p = [...document.querySelectorAll('input[type=password]')].find(vis) || null;
+    const f = p && (p.form || p.closest('form'));
+    if (f) { const ins = [...f.querySelectorAll('input[type=text], input[type=email], input:not([type])')].filter(vis); u = ins.filter((x) => x.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING).pop() || ins[0] || null; }
+  }
   if (!u || !p) return false;
+  p.setAttribute('data-fa-pass', '1');
   for (const [el, v] of [[u, a.user], [p, a.pass]]) {
     el.focus(); el.value = v;
     el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -215,7 +273,7 @@ export function clickPrButton() {
 
 // Отправка формы входа: берём кнопку именно из формы с полем пароля (а не первую кнопку на странице, напр. поиск)
 export function submitLogin(a) {
-  const p = document.querySelector(a.passSel); if (!p) return 'no-pass-field';
+  const p = document.querySelector('[data-fa-pass]') || document.querySelector(a.passSel); if (!p) return 'no-pass-field';
   const form = p.form || p.closest('form'); if (!form) return 'no-form';
   const btn = form.querySelector(a.submitSel) || form.querySelector("input[type=submit], button[type=submit], button:not([type])");
   if (btn) { btn.click(); return 'clicked'; }
@@ -297,6 +355,17 @@ export function readCodeBlocks(a) {
     }
     if (blocks.length) diag.dataCodes = blocks.length;
   }
+  // кнопка «Взаимная реклама» / «Скопировать код» со скриптом форума: шаблоны рекламы лежат в data-атрибуте скрипта
+  // (например <script src="rift-pr.js" data-templates='["[url=…]…"]'>) и по нажатию копируются в буфер обмена
+  if (!blocks.length && !quoted.length) {
+    for (const sc of document.querySelectorAll('script')) for (const at of sc.getAttributeNames()) {
+      if (!/^data-/.test(at)) continue;
+      const v = sc.getAttribute(at) || ''; if (!/\[url|\[img/i.test(v)) continue;
+      let arr; try { const j = JSON.parse(v); arr = Array.isArray(j) ? j : typeof j === 'string' ? [j] : Object.values(j || {}); } catch { arr = [v]; }
+      for (const x of arr) if (typeof x === 'string') { const tx = x.replace(/\u00a0/g, ' ').trim(); if (tx && !seen.has(tx)) { seen.add(tx); blocks.push(tx); } }
+    }
+    if (blocks.length) diag.scriptTemplates = blocks.length;
+  }
   return { noPost: false, blocks, quoted, diag };
 }
 
@@ -309,4 +378,32 @@ export function firstQuoteHref(a) {
 export function readField(a) {
   const el = document.querySelector(a.sel);
   return el ? el.value : null;
+}
+
+// Запускается в мире страницы (world: 'MAIN'). Последний способ достать код рекламы: нажать кнопки «Взаимная реклама» /
+// «Скопировать код» в первом сообщении и перехватить то, что скрипт форума кладёт в буфер обмена. Окна alert при этом глушим.
+export async function captureCopyButtons(a) {
+  const post = document.querySelector(a.firstPostSel) || document;
+  const got = [];
+  const keep = (t) => { t = String(t || '').trim(); if (t && !got.includes(t)) got.push(t); };
+  const origWrite = navigator.clipboard && navigator.clipboard.writeText;
+  const origExec = document.execCommand.bind(document);
+  const origAlert = window.alert;
+  try {
+    if (navigator.clipboard) navigator.clipboard.writeText = async (t) => { keep(t); };
+    document.execCommand = (cmd, ...rest) => { if (/^copy$/i.test(cmd)) { const el = document.activeElement; keep((el && (el.value || el.innerText)) || String(window.getSelection())); return true; } return origExec(cmd, ...rest); };
+    window.alert = () => {};
+    const btns = [...post.querySelectorAll('a, button, input[type=button], [onclick], [role=button]')].filter((b) => {
+      const tx = ((b.textContent || '') + ' ' + (b.value || '') + ' ' + (b.title || '')).trim();
+      if (!/взаимн|реклам|скопир|копир|код|copy/i.test(tx)) return false;
+      const h = b.getAttribute('href');
+      return !h || h === '#' || /^javascript:/i.test(h);   // настоящие ссылки не нажимаем: они уводят со страницы
+    }).slice(0, 3);
+    for (const b of btns) { try { b.click(); } catch (e) {} await new Promise((r) => setTimeout(r, 400)); }
+  } finally {
+    if (navigator.clipboard && origWrite) navigator.clipboard.writeText = origWrite;
+    document.execCommand = origExec; window.alert = origAlert;
+  }
+  // скрипт мог дописать ссылку «[url=…]Взаимная реклама[/url]» на пост — для нашей темы она не нужна
+  return got.map((t) => t.replace(/\n*\[url=[^\]]*\](взаимная\s+реклама|ваша\s+реклама)\[\/url\]\s*$/i, '').trim()).filter((t) => /\[url|\[img/i.test(t));
 }

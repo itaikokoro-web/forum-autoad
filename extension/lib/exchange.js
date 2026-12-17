@@ -2,7 +2,7 @@
 // затем размещает нашу рекламу у партнёра со ссылкой на то, где стоит его реклама.
 import { ENGINES, CAPTCHA_SEL } from './engines.js';
 import { DEFAULT_CONFIG } from './store.js';
-import { topicIdOnPage, detectEngine, findCreds, findPrButton, clickPrButton, probeSession, fillLogin, submitLogin, readLoginResult, collectLinks, readCodeBlocks } from './pageprobe.js';
+import { captureCopyButtons, topicIdOnPage, detectEngine, findCreds, findPrButton, clickPrButton, probeSession, fillLogin, submitLogin, readLoginResult, collectLinks, readCodeBlocks } from './pageprobe.js';
 import { Tabber, openReply, sendReply, sleep, notify, navPromise, unblockTab } from './runner.js';
 import { getRuntime, patchRuntime } from './store.js';
 import { render } from './spintax.js';
@@ -186,8 +186,15 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
     if (s.loggedIn) return { status: 'login_failed', error: `на «${who.name}» браузер вошёл под аккаунтом «${s.selfNick || '?'}», а выйти из него не получилось — выйдите вручную или используйте отдельный профиль Chrome` };
   }
   await t.open(base + eng.loginPath);
-  const filled = await t.run(fillLogin, { userSel: eng.loginUser, passSel: eng.loginPass, user: who.nick, pass: who.password });
-  if (!filled) return { status: 'login_failed', error: `не нашёл форму входа на «${who.name}»` };
+  let filled = await t.run(fillLogin, { userSel: eng.loginUser, passSel: eng.loginPass, user: who.nick, pass: who.password });
+  if (!filled) {   // на странице входа формы нет (свой адрес входа, форма в шапке): пробуем главную
+    await t.open(base + '/');
+    filled = await t.run(fillLogin, { userSel: eng.loginUser, passSel: eng.loginPass, user: who.nick, pass: who.password });
+  }
+  if (!filled) {   // формы нет — возможно, мы уже вошли (форум не показывает форму вошедшим): проверяем ещё раз
+    try { await t.open(base + '/'); const s2 = await t.run(probeSession, probeArgs); if (good(s2)) { await log(`«${who.name}»: уже вошли${s2.selfNick ? ' как ' + s2.selfNick : ''}.`); return null; } } catch {}
+    return { status: 'login_failed', error: `не нашёл форму входа на «${who.name}»` };
+  }
   const pre = await t.run(probeSession, probeArgs);
   if (pre.captcha) {
     if (cfg.settings.captchaMode === 'skip') return { status: 'captcha', error: `капча при входе на «${who.name}»` };
@@ -334,6 +341,9 @@ async function readPartnerAd(t, partner, eng, threadUrl) {
   await t.open(threadUrl);
   let r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock });
   if (!r.blocks.length) { await sleep(1500); r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock }); }   // страница могла дорисоваться
+  if (!r.noPost && !r.blocks.length && !(r.quoted || []).length) {   // кода нет, но есть кнопка копирования рекламы: нажимаем и перехватываем
+    try { const cp = await t.run(captureCopyButtons, { firstPostSel: eng.firstPost }, 'MAIN'); if (cp && cp.length) { r.blocks = cp; (r.diag || (r.diag = {})).copied = cp.length; } } catch {}
+  }
   const d = r.diag || {};
   const tt = await t.run(topicTitleOnPage, { site: partner.name }).catch(() => '');
   if (tt && PARTNER_RE.test(tt)) return { error: partnerTopicError(tt, threadUrl), partnerTopic: true };
@@ -490,8 +500,11 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
           }
         } catch {}
       }
-      if (partner.adThread || attempts >= 6) break;
-      if (!fromDiscover) { list = null; continue; }   // запомненная тема не сработала: ищем заново
+      if (attempts >= 6) break;
+      if (!fromDiscover) {   // указанная или запомненная тема не сработала (удалена, заполнена, недоступна): ищем на форуме заново
+        await log(`    тема из карточки не подошла — ищу рекламную тему на форуме.`);
+        list = null; continue;
+      }
       if (loggedIn) break;
       // гостю тема могла быть не видна (скрытые разделы, «Форум пуст»): входим PR-аккаунтом и ищем ещё раз
       await log(`    вхожу PR-аккаунтом и ищу рекламную тему ещё раз…`);
@@ -516,7 +529,7 @@ export async function publishExchange(prep, partner0, cfg, { dry = false, log, h
   const partner = { ...partner0, name: partner0.name || new URL(partner0.url).host };
   const tPub = Date.now();
   const ex = cfg.exchange; const our = ex.our;
-  const eOur = ENGINES[our.engine || 'rusff'];
+  let eOur = ENGINES[our.engine || 'rusff'];
   const ePar = prep.ePar || ENGINES[partner.engine || 'rusff'];
   const ourHost = new URL(our.url).host; const parHost = new URL(partner.url).host;
   const ourBase = our.url.replace(/\/+$/, '');
@@ -525,6 +538,13 @@ export async function publishExchange(prep, partner0, cfg, { dry = false, log, h
   const to = ourTab || new Tabber(cfg.settings.navTimeoutSec * 1000, cfg.settings.lightMode !== false);
   try {
     if (!ourTab) await to.init();
+    // движок нашего форума определяем сами (как у партнёров) и запоминаем
+    {
+      const known = ((await getRuntime()).engines || {})[ourHost];
+      let eng = known;
+      if (!eng) { try { await to.open(ourBase + '/'); const d = await to.run(detectEngine, {}); eng = d.punbb ? 'rusff' : d.mybb ? 'mybb' : ''; } catch {} if (eng) await patchRuntime({ engines: { ...((await getRuntime()).engines || {}), [ourHost]: eng } }); }
+      if (eng && ENGINES[eng]) eOur = ENGINES[eng];
+    }
     // 3. реклама партнёра в нашей теме
     if (!ourPostUrl) {
       extra.stage = 'our_post';

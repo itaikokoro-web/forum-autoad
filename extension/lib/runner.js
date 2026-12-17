@@ -1,5 +1,5 @@
 import { ENGINES, CAPTCHA_SEL, engineFor } from './engines.js';
-import { probeThread, fillForm, clickSubmit, analyzeResult, readFill } from './pageprobe.js';
+import { probeThread, fillForm, clickSubmit, analyzeResult, readFill, syncEditors, messageLength } from './pageprobe.js';
 
 // Chrome иногда не даёт менять вкладки, пока вы перетаскиваете вкладку мышью: повторяем через полсекунды
 export async function tabsRetry(fn) {
@@ -75,9 +75,9 @@ export async function goto(tabId, url, timeoutMs) {
 // Скрипт на странице. Если страница не отвечает (всплывающее окно форума alert/confirm, зависший скрипт),
 // executeScript ждал бы вечно — поэтому ограничиваем время и всё это время держим service worker живым.
 export const PAGE_TIMEOUT_MS = 40000;
-export async function inPage(tabId, func, arg, timeoutMs = PAGE_TIMEOUT_MS) {
+export async function inPage(tabId, func, arg, timeoutMs = PAGE_TIMEOUT_MS, world = 'ISOLATED') {
   let done = false;
-  const job = chrome.scripting.executeScript({ target: { tabId }, func, args: [arg] }).finally(() => { done = true; });
+  const job = chrome.scripting.executeScript({ target: { tabId }, func, args: [arg], world }).finally(() => { done = true; });
   const end = Date.now() + timeoutMs;
   while (!done && Date.now() < end) {
     await Promise.race([job.catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
@@ -186,8 +186,8 @@ export class Tabber {
     }
   }
   async _drop() { await unblockTab(this.id, false); try { await tabsRetry(() => chrome.tabs.remove(this.id)); } catch {} }
-  async run(func, arg) {
-    try { return await inPage(this.id, func, arg); }
+  async run(func, arg, world) {
+    try { return await inPage(this.id, func, arg, undefined, world); }
     catch (e) {
       const m = String(e?.message || e);
       if (/страница не отвечает/.test(m)) { try { await this._drop(); await this._new(); } catch {} throw e; }   // зависшую вкладку меняем на свежую
@@ -239,10 +239,33 @@ export async function openReply(t, { base, eng, threadUrl, label, cfg, who, ensu
 }
 
 // Вписать текст в уже открытую форму и отправить. reopen() вызывается, если страница успела устареть.
-export async function sendReply(t, ready, { eng, text, label, cfg, dry, log, reopen }) {
-  if (reopen && Date.now() - ready.openedAt > 120000) { const r = await reopen(); if (r.status !== 'ready') return r; ready = r; }
+const EMPTY_MSG = /не\s+указан\s+текст|ввести\s+текст|введите\s+(текст|сообщени)|пуст[а-яё]*\s+сообщени|сообщение\s+(слишком\s+коротк|не\s+может\s+быть\s+пуст)|enter\s+a\s+message|message\s+is\s+(empty|too\s+short)/i;
+
+// Вписать текст в форму: в само поле и в визуальный редактор форума, затем проверить, что текст на месте.
+async function fillMessage(t, eng, text, mode) {
   const f = await t.run(fillForm, { messageSel: eng.message, errorSel: eng.errorBox, captchaSel: CAPTCHA_SEL, loginForm: eng.loginForm, text });
+  if (!f.found) return f;
+  try { f.how = await t.run(syncEditors, { text, mode }, 'MAIN'); } catch { /* страница не дала выполнить скрипт: остаётся обычное заполнение */ }
+  try { f.len = await t.run(messageLength, {}); } catch { f.len = -1; }
+  return f;
+}
+
+export async function sendReply(t, ready, opts) {
+  const r1 = await sendReplyOnce(t, ready, opts, 'set');
+  if (opts.dry || r1.status !== 'error' || !EMPTY_MSG.test((r1.error || '') + ' ' + (r1.page || ''))) return r1;
+  // форум не увидел текст (визуальный редактор или скрипт формы): открываем форму заново и «печатаем» текст
+  if (opts.log) await opts.log(`    «${opts.label}»: форум не увидел текст сообщения, вписываю ещё раз по-другому…`, 'warn');
+  let ready2;
+  if (opts.reopen) { ready2 = await opts.reopen(); if (ready2.status !== 'ready') return r1; }
+  else { await t.open(ready.replyUrl); ready2 = { ...ready, openedAt: Date.now() }; }
+  return sendReplyOnce(t, ready2, opts, 'type');
+}
+
+async function sendReplyOnce(t, ready, { eng, text, label, cfg, dry, log, reopen }, mode) {
+  if (reopen && Date.now() - ready.openedAt > 120000) { const r = await reopen(); if (r.status !== 'ready') return r; ready = r; }
+  const f = await fillMessage(t, eng, text, mode);
   if (!f.found) return { status: 'error', error: 'форма ответа пропала со страницы' };
+  if (text && f.len === 0) return { status: 'error', error: 'не удалось вписать текст в поле сообщения (поле осталось пустым), ввести текст' };
   if (dry) {
     if (f.captcha) return { status: 'captcha', error: 'на форме ответа есть капча (в пробном режиме не ждём)' };
     return { status: 'dry_run' };
@@ -260,6 +283,7 @@ export async function sendReply(t, ready, { eng, text, label, cfg, dry, log, reo
   const res = await t.run(analyzeResult, { messageSel: eng.message, errorSel: eng.errorBox, captchaSel: CAPTCHA_SEL });
   const c = classify(res, eng);
   if (c.status === 'captcha' && cfg.settings.captchaMode === 'wait') return waitForHuman(t.id, res.url, cfg, eng, label, log);
+  if (c.status === 'error') c.page = (res.error || '') + ' ' + (res.main || '');
   return c;
 }
 
