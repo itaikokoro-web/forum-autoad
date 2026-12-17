@@ -228,8 +228,10 @@
   <div class="runbar"><i id="runOk"></i><i id="runBad" class="bad"></i></div>
   <div class="runnow" id="runNow"></div>
 </div>
-<div class="gtabs" id="logTabs"><button class="gtab on" data-lt="run">Ход работы</button><button class="gtab" data-lt="fails">Неудачи <em id="failCnt"></em></button></div>
+<div class="gtabs" id="logTabs"><button class="gtab on" data-lt="run">Ход работы</button><button class="gtab" data-lt="done">Размещено <em id="doneCnt"></em></button><button class="gtab" data-lt="fails">Неудачи <em id="failCnt"></em></button></div>
 <div id="lt-run"><div class="bar"><button id="clrLog">Очистить</button></div><div id="lg" class="log"></div></div>
+<div id="lt-done" style="display:none"><div class="bar"><button id="doneCopy">Скопировать список</button><label style="margin:0 0 0 14px">Показать</label><select id="doneRange" style="width:auto"><option value="run">последний прогон</option><option value="today" selected>сегодня</option><option value="7">7 дней</option><option value="all">всё</option></select></div>
+<div style="overflow:auto"><table><thead><tr><th>Время</th><th>Форум</th><th>Рекламная тема</th><th>Ссылки</th></tr></thead><tbody id="doneList"></tbody></table></div></div>
 <div id="lt-fails" style="display:none"><div class="bar"><button id="failCopy">Скопировать список</button><button id="failReset" class="danger" title="Удалить из истории все неудачи: список начнёт собираться заново, а паузы после ошибок снимутся">Сбросить список</button><label style="margin-left:14px"><input type="checkbox" id="failLast" checked> только последняя попытка по каждому форуму</label></div><div id="failList"></div></div></section>
 
 

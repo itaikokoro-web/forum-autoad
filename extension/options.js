@@ -24,7 +24,7 @@ document.querySelectorAll('#nav button').forEach((b) => (b.onclick = () => {
   document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === 's-' + b.dataset.t));
   if (b.dataset.t === 'more') { renderReport(); helperState(); $('autoUpdate').checked = cfg.settings.autoUpdate !== false; }
-  if (b.dataset.t === 'log') { renderLog(); renderFails(); renderRun(); }
+  if (b.dataset.t === 'log') { renderLog(); renderFails(); renderDone(); renderRun(); }
 }));
 
 // ---------- взаимопиар
@@ -391,6 +391,40 @@ async function renderLog() {
   }
   box.scrollTop = box.scrollHeight;
 }
+
+// ---------- вкладка «Размещено»: где реклама прошла по-настоящему
+let doneText = '';
+async function renderDone() {
+  const all = (await getHistory()).filter((h) => h.kind === 'exchange' && h.status === 'ok');
+  const range = $('doneRange').value, now = Date.now();
+  let from = 0;
+  if (range === 'today') { const d = new Date(); d.setHours(0, 0, 0, 0); from = d.getTime(); }
+  else if (range === '7') from = now - 7 * 864e5;
+  else if (range === 'run') { const r = (await getRuntime()).run || {}; from = r.startedAt && !r.dry ? r.startedAt : now; }
+  const list = all.filter((h) => h.ts >= from).reverse();
+  $('doneCnt').textContent = list.length ? String(list.length) : '';
+  const body = $('doneList'); body.innerHTML = ''; const lines = [];
+  if (!list.length) { body.innerHTML = '<tr><td colspan="4" class="hint">' + (range === 'run' ? 'В последнем настоящем прогоне размещений нет.' : 'За этот период размещений нет. Пробные прогоны сюда не попадают.') + '</td></tr>'; doneText = ''; return; }
+  const a = (href, text) => { const x = document.createElement('a'); x.href = href; x.target = '_blank'; x.rel = 'noreferrer'; x.textContent = text; return x; };
+  for (const h of list) {
+    const tr = document.createElement('tr');
+    const t = new Date(h.ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const td = (...kids) => { const c = document.createElement('td'); c.append(...kids); tr.appendChild(c); return c; };
+    td(t);
+    td(h.forum || h.host || '');
+    const title = h.threadTitle || (h.thread ? 'тема' : '—');
+    td(h.thread ? a(h.thread, title) : title);
+    const links = td(); links.style.whiteSpace = 'nowrap';
+    if (h.postUrl) links.append(a(h.postUrl, 'наша реклама у них'));
+    if (h.ourPostUrl) { if (h.postUrl) links.append(document.createElement('br')); links.append(a(h.ourPostUrl, 'их реклама у нас')); }
+    body.appendChild(tr);
+    lines.push(`${t} | ${h.forum || h.host} | ${title} | тема: ${h.thread || '-'} | наша реклама: ${h.postUrl || '-'}${h.ourPostUrl ? ' | их реклама у нас: ' + h.ourPostUrl : ''}`);
+  }
+  doneText = lines.join('\n');
+}
+$('doneRange').onchange = renderDone;
+$('doneCopy').onclick = async () => { try { await navigator.clipboard.writeText(doneText); $('doneCopy').textContent = 'Скопировано'; setTimeout(() => ($('doneCopy').textContent = 'Скопировать список'), 1500); } catch { alert(doneText); } };
+
 // ---------- вкладка «Неудачи»
 const BADST = new Set(['captcha', 'flood', 'login_failed', 'closed', 'error']);
 let failText = '';
@@ -430,8 +464,9 @@ $('failReset').onclick = async () => {
 $('failCopy').onclick = async () => { try { await navigator.clipboard.writeText(failText); $('failCopy').textContent = 'Скопировано'; setTimeout(() => ($('failCopy').textContent = 'Скопировать список'), 1500); } catch { alert(failText); } };
 document.querySelectorAll('[data-lt]').forEach((b) => (b.onclick = () => {
   document.querySelectorAll('[data-lt]').forEach((x) => x.classList.toggle('on', x === b));
-  $('lt-run').style.display = b.dataset.lt === 'run' ? '' : 'none'; $('lt-fails').style.display = b.dataset.lt === 'fails' ? '' : 'none';
+  $('lt-run').style.display = b.dataset.lt === 'run' ? '' : 'none'; $('lt-fails').style.display = b.dataset.lt === 'fails' ? '' : 'none'; $('lt-done').style.display = b.dataset.lt === 'done' ? '' : 'none';
   if (b.dataset.lt === 'fails') renderFails();
+  if (b.dataset.lt === 'done') renderDone();
 }));
 $('clrLog').onclick = async () => { await chrome.storage.local.set({ log: [] }); renderLog(); };
 const ST = { ok: ['опубликовано', 'ok'], dry_run: ['пробный', ''], captcha: ['капча', 'warn'], flood: ['флуд-пауза', 'warn'], login_failed: ['нет входа', 'bad'],
@@ -464,7 +499,7 @@ $('csv').onclick = async () => {
 };
 chrome.storage.onChanged.addListener((ch) => {
   if (ch.log && document.getElementById('s-log').classList.contains('on')) renderLog();
-  if (ch.history && document.getElementById('s-log').classList.contains('on')) renderFails();
+  if (ch.history && document.getElementById('s-log').classList.contains('on')) { renderFails(); renderDone(); }
   if (ch.history && document.getElementById('s-rep').classList.contains('on')) renderReport();
 });
 

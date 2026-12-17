@@ -280,12 +280,12 @@ async function runExchange(partner, { dry = false, prepP = null, ourTab = null }
   }
   if (Object.keys(patch).length) await patchRuntime(patch);
   await addHistory({
-    ts: Date.now(), kind: 'exchange', jobId: partner.id, forum: partner.name, host, thread: ex.partnerThread || partner.adThread || '',
+    ts: Date.now(), kind: 'exchange', jobId: partner.id, forum: partner.name, host, thread: ex.partnerThread || partner.adThread || '', threadTitle: ex.partnerTitle || '',
     status: res.status, postUrl: res.postUrl || null, ourPostUrl: ex.ourPostUrl || null, error: res.error || null, stage: ex.stage || null, ms: workMs,
   });
   await benchTick(res, workMs, dry);
   const tag = { ok: '[OK ]', dry_run: '[DRY]' }[res.status] || '[!!!]';
-  await addLog(`${tag} Обмен с «${partner.name}»: ${res.status}${res.postUrl ? ' ' + res.postUrl : ''}${res.error ? ' ' + res.error : ''}`,
+  await addLog(`${tag} Обмен с «${partner.name}»: ${res.status}${res.status === 'ok' && ex.partnerTitle ? ' · тема «' + ex.partnerTitle + '»' : ''}${res.postUrl ? ' ' + res.postUrl : ''}${res.error ? ' ' + res.error : ''}`,
     res.status === 'ok' ? 'ok' : res.status === 'dry_run' ? 'info' : 'bad');
   if (dry && res.extra?.message) await addLog('Пробное сообщение для партнёра:\n' + res.extra.message, 'info');
   if (res.status === 'login_failed' && cfg.settings.notify)
