@@ -12,9 +12,9 @@ export const DEFAULT_CONFIG = {
   settings: {
     timezone: 'Europe/Moscow',
     activeHours: [10, 23],
-    maxPerDay: 30,
-    maxPerForum: 3,
-    maxPerThread: 1,
+    maxPerDay: 0,            // 0 = без ограничения; лимиты задаёт админ в кабинете
+    maxPerForum: 0,
+    maxPerThread: 0,
     delayForumMin: 120,      // сек, пауза между постами на одном форуме
     delayForumMax: 300,
     skipIfLastOwn: true,
@@ -31,7 +31,7 @@ export const DEFAULT_CONFIG = {
     ourPauseMax: 180,
     prefetch: 2,             // сколько партнёров готовить заранее, пока идёт пауза
     adCacheHours: 24,        // сколько помнить код рекламы партнёра (0 - читать каждый раз)
-    maxExchangesPerDay: 6,   // сколько обменов (партнёров) делать в сутки
+    maxExchangesPerDay: 0,   // сколько обменов (партнёров) делать в сутки
     prLoginText: 'pr[\\s._-]*вход|пр[\\s._-]*вход|пиар[\\s._-]*вход|вход[\\s._-]*(для|как|под)?[\\s._-]*(pr|пр|пиар)|pr[\\s._-]*(login|sign)|пиар[\\s._-]*аккаунт',
     autoUpdate: true,
     autoRemoveBad: true,      // убирать из партнёров форумы, где нет PR-аккаунта, тема закрыта, форум закрыт/на профилактике         // сам ставить новые версии с GitHub (нужен помощник обновлений)

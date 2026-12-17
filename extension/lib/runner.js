@@ -265,14 +265,6 @@ export async function executeJob(job, text, cfg, { dry = false, log }) {
   const t = new Tabber(cfg.settings.navTimeoutSec * 1000, cfg.settings.lightMode !== false);
   try {
     await t.init();
-    if (cfg.settings.skipIfLastOwn && job.nick) {
-      await t.open(eng.lastUrl(base, m[1]));
-      const p = await t.run(probeThread, {
-        authorSel: eng.author, captchaSel: CAPTCHA_SEL, loginProbe: eng.loginProbe, loginForm: eng.loginForm });
-      if (p.captcha) return { status: 'captcha', error: 'защита от ботов на странице темы' };
-      if (p.authors.length && p.authors[p.authors.length - 1].toLowerCase() === job.nick.toLowerCase())
-        return { status: 'skipped_last_own', error: 'последнее сообщение в теме уже ваше' };
-    }
     return await submitReply(t, { base, eng, threadUrl: job.thread, text, label: job.forum, cfg, dry, log });
   } catch (e) {
     return { status: 'error', error: String(e?.message || e) };

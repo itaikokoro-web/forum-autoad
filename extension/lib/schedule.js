@@ -19,15 +19,14 @@ const H = 3600 * 1000;
 const lastTs = (hist, pred) => { let t = 0; for (const e of hist) if (pred(e) && e.ts > t) t = e.ts; return t; };
 
 // null - можно публиковать сейчас, иначе причина
-export function dueReason(cfg, job, hist, now) {
+export function dueReason(cfg, job, hist, now, { ignorePauses = false } = {}) {
   const s = cfg.settings;
   const host = hostOf(job.url);
   const lastOk = lastTs(hist, (e) => e.jobId === job.id && e.status === 'ok');
-  if (lastOk && now - lastOk < (Number(job.every) || 72) * H) return 'ещё не созрела';
 
   const pauses = [
     ['closed', s.closedPauseHours * H], ['flood', s.floodPauseMin * 60000],
-    ['skipped_last_own', s.lastOwnRecheckMin * 60000], ['error', s.failurePauseHours * H],
+    ['error', s.failurePauseHours * H],
     ['captcha', s.failurePauseHours * H], ['login_failed', s.failurePauseHours * H],
   ];
   if (!ignorePauses) for (const [st, p] of pauses) {
@@ -48,9 +47,8 @@ export function dueReason(cfg, job, hist, now) {
 
   const d0 = dayStart(now, s.timezone);
   const today = hist.filter((e) => e.status === 'ok' && e.ts >= d0);
-  if (today.length >= s.maxPerDay) return 'дневной лимит';
-  if (today.filter((e) => e.host === host).length >= (job.maxPerDay || s.maxPerForum)) return 'дневной лимит форума';
-  if (today.filter((e) => e.jobId === job.id).length >= s.maxPerThread) return 'дневной лимит темы';
+  if (s.maxPerDay > 0 && today.length >= s.maxPerDay) return 'дневной лимит';
+  if (s.maxPerThread > 0 && today.filter((e) => e.jobId === job.id).length >= s.maxPerThread) return 'дневной лимит темы';
   return null;
 }
 
@@ -102,7 +100,7 @@ export function dueExchange(cfg, partner, hist, now, pending = 0, { ignoreDaily 
   // на форуме, где сегодня уже была наша реклама (любой партнёр с этим адресом), второй раз за день не рекламируем
   if (hist.some((e) => e.kind === 'exchange' && e.status === 'ok' && e.ts >= d0 && e.host === host)) return 'сегодня здесь уже была реклама';
   const today = hist.filter((e) => e.kind === 'exchange' && e.status === 'ok' && e.ts >= d0).length;
-  if (!ignoreDaily && today + pending >= (s.maxExchangesPerDay || 6)) return 'дневной лимит обменов';
+  if (!ignoreDaily && s.maxExchangesPerDay > 0 && today + pending >= s.maxExchangesPerDay) return 'дневной лимит обменов';
   return null;
 }
 
