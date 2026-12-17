@@ -456,3 +456,5 @@ begin
     'limits', coalesce((select value from public.settings where key = 'limits'), '{}'::jsonb) || coalesce(r.limits, '{}'::jsonb));
 end $$;
 grant execute on function public.ext_ping(uuid, text, text, text, text, int) to anon, authenticated;
+-- Обновление до 1.22.7: общих лимитов нет, лимиты задаются только конкретным пользователям (installs.limits).
+update public.settings set value = '{}'::jsonb where key = 'limits';
