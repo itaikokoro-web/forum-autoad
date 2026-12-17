@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Автореклама — кабинет</title>
+<title>Ворон — кабинет</title><link rel="icon" href="raven.svg">
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/jost@5/index.min.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -50,7 +50,7 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
 </style></head><body>
 
 <div id="loginView" class="login" style="display:none">
- <h1>Кабинет</h1><p class="hint">Автореклама для форумов · вход для администратора</p>
+ <h1>Кабинет</h1><p class="hint">Ворон — взаимный PR для форумов · вход для администратора</p>
  <label>Почта администратора</label><input id="lEmail" type="email" autocomplete="username">
  <div class="bar" style="margin-top:22px"><button class="pri" id="lGo">Прислать ссылку для входа</button></div>
  <p class="hint" style="margin-top:14px">На почту придёт письмо от Supabase. Откройте ссылку из него в этом же браузере — кабинет откроется сам. Пароль не нужен.</p>
@@ -60,7 +60,7 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
 
 <div id="appView" class="app" style="display:none">
  <aside class="side">
-  <div class="brand"><b>Автореклама</b><small>кабинет разработчика</small></div>
+  <div class="brand" style="display:flex;align-items:center;gap:10px"><img src="raven.svg" alt="" style="width:40px;height:40px;flex:none"><div><b>Ворон</b><small>кабинет разработчика</small></div></div>
   <nav id="nav">
    <button data-t="users" class="on">Пользователи</button><button data-t="accounts">Аккаунты</button><button data-t="fb">Обратная связь <em id="aFbBadge" class="nb" style="font-style:normal"></em></button><button data-t="stats">Статистика</button>
    <button data-t="cat">Каталог</button><button data-t="ann">Объявления</button><button data-t="ban">Баннеры</button><button data-t="set">Доступ и подписка</button>
