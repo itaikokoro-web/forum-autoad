@@ -62,7 +62,7 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
  <aside class="side">
   <div class="brand"><b>Автореклама</b><small>кабинет разработчика</small></div>
   <nav id="nav">
-   <button data-t="users" class="on">Пользователи</button><button data-t="stats">Статистика</button>
+   <button data-t="users" class="on">Пользователи</button><button data-t="accounts">Аккаунты</button><button data-t="stats">Статистика</button>
    <button data-t="cat">Каталог</button><button data-t="ann">Объявления</button><button data-t="set">Доступ и подписка</button>
   </nav>
   <div class="side-foot"><div id="who"></div><button class="sm" id="logout" style="margin-top:10px">Выйти</button></div>
@@ -70,11 +70,18 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
  <main>
   <section id="s-users" class="on">
    <div class="page-h"><div><h2>Пользователи</h2><p>Каждая установка расширения. Нажмите на строку, чтобы изменить тариф, доступ или заметку.</p></div>
-    <div class="bar"><input id="uQ" placeholder="поиск: форум, адрес, ID, заметка" style="width:300px"><button id="uReload">Обновить</button></div></div>
+    <div class="bar"><input id="uQ" placeholder="поиск: форум, почта, ID, заметка" style="width:300px"><button id="uReload">Обновить</button></div></div>
    <div class="tiles" id="uTiles"></div>
    <div class="card" style="padding:0;overflow:auto"><table><thead><tr>
     <th data-s="forum_name">Форум</th><th data-s="version">Версия</th><th data-s="last_seen">Был на связи</th><th data-s="partners">Партнёров</th>
     <th data-s="ok_total">Обменов</th><th data-s="plan">Тариф</th><th data-s="status">Доступ</th></tr></thead><tbody id="uBody"></tbody></table></div>
+  </section>
+
+  <section id="s-accounts">
+   <div class="page-h"><div><h2>Аккаунты</h2><p>Люди, которые зарегистрировались в расширении по почте. Здесь можно найти аккаунт по почте или ID и задать новый пароль.</p></div>
+    <div class="bar"><input id="aQ2" placeholder="поиск: почта или ID" style="width:300px"><button id="aReload">Обновить</button></div></div>
+   <div class="card" style="padding:0;overflow:auto"><table><thead><tr>
+    <th>Почта</th><th>ID аккаунта</th><th>Регистрация</th><th>Последний вход</th><th>Установок</th><th></th></tr></thead><tbody id="aBody2"></tbody></table></div>
   </section>
 
   <section id="s-stats">
@@ -118,8 +125,16 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
  </main>
 </div>
 
+<dialog id="pwDlg"><form method="dialog" id="pwForm" style="min-width:340px">
+ <h3 style="font-size:20px">Новый пароль</h3><div class="hint" id="pwWho" style="margin-top:6px"></div>
+ <label style="margin-top:14px">Новый пароль (не короче 8 символов)</label><input type="password" id="pwNew" autocomplete="new-password">
+ <label style="margin-top:10px">Повторите пароль</label><input type="password" id="pwNew2" autocomplete="new-password">
+ <div class="hint" style="margin-top:10px">Пароль сразу заменит старый. Все входы этого аккаунта завершатся. Передайте пароль человеку лично и попросите сменить его; в кабинете он нигде не сохраняется.</div>
+ <div class="bar" style="margin-top:16px"><button value="cancel" formnovalidate>Отмена</button><button class="pri" id="pwSave" value="ok">Сохранить</button></div>
+</form></dialog>
 <dialog id="uDlg"><form method="dialog" id="uForm">
  <h3 id="dTitle" style="font-size:22px"></h3><div class="hint mono" id="dId" style="margin-top:6px;user-select:all"></div><div class="hint" id="dMeta" style="margin-top:6px"></div>
+ <div class="bar" style="margin:10px 0 0"><button type="button" id="dPwd" hidden>Сбросить пароль аккаунта</button><span class="hint" id="dAcc"></span></div>
  <div class="grid"><div><label>Тариф</label><select id="dPlan"><option value="free">бесплатный</option><option value="basic">базовый</option><option value="pro">pro</option></select></div>
   <div><label>Оплачено до</label><input type="date" id="dPaid"></div>
   <div><label>Доступ</label><select id="dStatus"><option value="active">включён</option><option value="blocked">отключён</option></select></div>
@@ -166,13 +181,13 @@ $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); 
 document.querySelectorAll('#nav button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === 's-' + b.dataset.t));
-  ({ users: loadUsers, stats: loadStats, cat: loadCat, ann: loadAnn, set: loadSet })[b.dataset.t]();
+  ({ users: loadUsers, accounts: loadAccounts, stats: loadStats, cat: loadCat, ann: loadAnn, set: loadSet })[b.dataset.t]();
 });
 
 // ---------- пользователи
 let users = [], sortK = 'last_seen', sortDir = -1;
 async function loadUsers() {
-  users = must(await sb.from('installs').select('id,forum_name,forum_url,version,partners,created_at,last_seen,status,block_reason,plan,paid_until,note,runs_total,ok_total,bad_total').order('last_seen', { ascending: false }).limit(5000));
+  users = must(await sb.rpc('admin_list_users'));
   const now = Date.now(), d = 86400e3;
   const act7 = users.filter((u) => now - new Date(u.last_seen) < 7 * d).length;
   const paid = users.filter((u) => u.plan !== 'free' && (!u.paid_until || new Date(u.paid_until) > now)).length;
@@ -182,12 +197,12 @@ async function loadUsers() {
 }
 function drawUsers() {
   const q = $('uQ').value.trim().toLowerCase();
-  const list = users.filter((u) => !q || [u.forum_name, u.forum_url, u.id, u.note].join(' ').toLowerCase().includes(q))
+  const list = users.filter((u) => !q || [u.forum_name, u.forum_url, u.id, u.note, u.account_email].join(' ').toLowerCase().includes(q))
     .sort((a, b) => { const x = a[sortK] ?? '', y = b[sortK] ?? ''; return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
   $('uBody').innerHTML = list.length ? list.map((u) => {
     const exp = u.plan !== 'free' && u.paid_until && new Date(u.paid_until) < Date.now();
     return `<tr data-id="${u.id}" style="cursor:pointer">
-    <td><b style="font-weight:500">${esc(u.forum_name || 'без названия')}</b><small>${u.forum_url ? `<a href="${esc(u.forum_url)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()">${esc(u.forum_url.replace(/^https?:\/\//, ''))}</a>` : '«Наш форум» не заполнен'}</small><small class="mono">${u.id.slice(0, 8)}</small>${u.note ? `<small>✎ ${esc(u.note)}</small>` : ''}</td>
+    <td><b style="font-weight:500">${esc(u.forum_name || 'без названия')}</b><small>${u.forum_url ? `<a href="${esc(u.forum_url)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()">${esc(u.forum_url.replace(/^https?:\/\//, ''))}</a>` : '«Наш форум» не заполнен'}</small><small>${u.account_email ? esc(u.account_email) : 'аккаунт не привязан'}</small><small class="mono" style="user-select:all">${u.id}</small>${u.note ? `<small>✎ ${esc(u.note)}</small>` : ''}</td>
     <td>${esc(u.version || '—')}</td><td>${ago(u.last_seen)}<small>с ${fmtDT(u.created_at).slice(0, 8)}</small></td><td>${u.partners ?? '—'}</td>
     <td>${u.ok_total}<small>неудач ${u.bad_total} · прогонов ${u.runs_total}</small></td>
     <td><span class="tag ${u.plan !== 'free' ? (exp ? 'warn' : 'ok') : ''}">${esc(PLAN[u.plan] || u.plan)}</span>${u.paid_until ? `<small>${exp ? 'истекло' : 'до'} ${new Date(u.paid_until).toLocaleDateString('ru-RU')}</small>` : ''}</td>
@@ -204,6 +219,8 @@ function openUser(id) {
   $('dTitle').textContent = cur.forum_name || 'без названия'; $('dId').textContent = cur.id;
   $('dMeta').textContent = `${cur.forum_url || '—'} · версия ${cur.version || '—'} · на связи ${ago(cur.last_seen)}`;
   if (![...$('dPlan').options].some((o) => o.value === cur.plan)) $('dPlan').add(new Option(cur.plan, cur.plan));
+  $('dAcc').textContent = cur.account_email ? 'Аккаунт: ' + cur.account_email : 'Аккаунт не привязан';
+  $('dPwd').hidden = !cur.user_id; $('dPwd').onclick = () => openPwd(cur.user_id, cur.account_email);
   $('dPlan').value = cur.plan; $('dPaid').value = cur.paid_until ? cur.paid_until.slice(0, 10) : '';
   $('dStatus').value = cur.status; $('dReason').value = cur.block_reason || ''; $('dNote').value = cur.note || '';
   $('uDlg').showModal();
@@ -217,6 +234,47 @@ $('uForm').onsubmit = async (e) => {
 $('dDel').onclick = async () => {
   if (!confirm('Удалить запись о пользователе вместе с его статистикой? Если расширение у него осталось, при следующей связи оно появится снова как новое.')) return;
   must(await sb.from('installs').delete().eq('id', cur.id)); $('uDlg').close(); toast('Удалено'); loadUsers();
+};
+
+// ---------- аккаунты
+let accounts = [];
+async function loadAccounts() {
+  accounts = must(await sb.rpc('admin_list_accounts'));
+  drawAccounts();
+}
+function drawAccounts() {
+  const q = $('aQ2').value.trim().toLowerCase();
+  const list = accounts.filter((a) => !q || [a.email, a.id].join(' ').toLowerCase().includes(q));
+  $('aBody2').innerHTML = list.length ? list.map((a) => `<tr>
+    <td>${esc(a.email)}${a.email_confirmed_at ? '' : '<small>почта не подтверждена</small>'}</td>
+    <td class="mono" style="user-select:all;font-size:12px">${a.id}</td>
+    <td>${fmtDT(a.created_at)}</td><td>${a.last_sign_in_at ? fmtDT(a.last_sign_in_at) : '—'}</td>
+    <td>${a.installs}</td>
+    <td style="white-space:nowrap"><button class="sm" data-pw="${a.id}" data-em="${esc(a.email)}">сбросить пароль</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="empty">Аккаунтов пока нет.</td></tr>';
+  $('aBody2').querySelectorAll('[data-pw]').forEach((b) => b.onclick = () => openPwd(b.dataset.pw, b.dataset.em));
+}
+$('aQ2').oninput = drawAccounts; $('aReload').onclick = loadAccounts;
+
+// ---------- новый пароль аккаунта
+let pwUser = null;
+function openPwd(userId, email) {
+  if (!userId) return;
+  pwUser = userId; $('pwWho').textContent = email || userId;
+  $('pwNew').value = ''; $('pwNew2').value = ''; $('pwDlg').showModal(); $('pwNew').focus();
+}
+$('pwForm').onsubmit = async (e) => {
+  if (e.submitter && e.submitter.value !== 'ok') return;
+  e.preventDefault();
+  const a = $('pwNew').value, b = $('pwNew2').value;
+  if (a.length < 8) { toast('Пароль короче 8 символов'); return; }
+  if (a !== b) { toast('Пароли не совпадают'); return; }
+  $('pwSave').disabled = true;
+  const { error } = await sb.rpc('admin_set_password', { p_user: pwUser, p_password: a });
+  $('pwSave').disabled = false;
+  $('pwNew').value = ''; $('pwNew2').value = '';
+  if (error) { toast('Не удалось: ' + error.message); return; }
+  $('pwDlg').close(); toast('Пароль сброшен. Старые входы завершены.');
 };
 
 // ---------- статистика
