@@ -2,7 +2,7 @@
 <style>
  body{width:380px;overflow-x:hidden}
  .top{padding:28px 26px 18px;display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid var(--b)}
- .logo{display:none} .raven{width:46px;height:46px;flex:none;margin-top:-4px}
+ .logo{display:none} .raven{width:54px;height:54px;flex:none;margin:-6px 0}
  .top{align-items:center} .top b{display:block;font:600 19px/1.1 var(--sans);letter-spacing:.1em;text-transform:uppercase} .top small{display:block;margin-top:5px;font:400 12.5px var(--sans);color:var(--mut)}
  .state{margin-left:auto;font:400 13px var(--sans);color:var(--mut);display:inline-flex;align-items:center;gap:7px;white-space:nowrap;padding-top:2px}
  .state::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--b2)} .state.on{color:var(--ok)} .state.on::before{background:var(--ok)}
@@ -17,7 +17,7 @@
  .themes button{padding:3px 9px;border:0;border-radius:8px;background:transparent;font:500 12.5px var(--sans);color:var(--mut)}
  .themes button:hover{color:var(--t);background:var(--bg2)} .themes button.on{color:var(--t);background:var(--bg2)}
 </style></head><body>
-<div class="top"><img class="raven" src="icons/raven_tile.svg" alt=""><div><b>Ворон</b><small>взаимный PR для форумов</small></div><div class="state" id="state">…</div></div>
+<div class="top"><img class="raven" src="icons/raven_tile.svg" alt="Ворон" title="Ворон — взаимный PR для форумов"><div class="state" id="state">…</div></div>
 <div class="body">
  <div class="stats"><div class="stat"><b id="sOk">–</b><span>обменов сегодня</span></div><div class="stat"><b id="sDue">–</b><span>партнёров готово к обмену</span></div></div>
  <div id="st"></div>
