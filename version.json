@@ -1,5 +1,5 @@
 {
-  "version": "1.22.5",
-  "notes": "лимиты запуска теперь настраиваются администратором в кабинете: общие значения и индивидуальные для пользователя",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.5/forum_autoad_ext.zip"
+  "version": "1.22.6",
+  "notes": "публикация без ограничений: убраны интервал между постами, пропуск «последний пост мой» и дневной лимит форума; исправлена ошибка при проверке тем",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.6/forum_autoad_ext.zip"
 }
