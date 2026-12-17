@@ -136,6 +136,15 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
     <p class="hint">Если включить, бот будет работать только у тех, у кого в «Пользователях» стоит платный тариф и «оплачено до» не истекло (или не указано). У остальных расширение покажет «нужна подписка» и свой ID для оплаты.</p>
     <label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:15px"><input type="checkbox" id="setPlan" style="width:auto"> требовать подписку</label>
     <div class="bar" style="margin-top:16px"><button class="pri" id="setSave">Сохранить</button></div></div>
+   <div class="card"><b>Лимиты запуска (по умолчанию)</b>
+    <p class="hint">Действуют для всех установок, кроме тех, у кого в карточке пользователя заданы свои значения. Пустое поле не сохраняется, значение остаётся прежним.</p>
+    <div class="grid">
+     <div><label>Постов в сутки (всего)</label><input type="number" min="0" id="limMaxPerDay"></div>
+     <div><label>Постов в сутки на один форум</label><input type="number" min="0" id="limMaxPerForum"></div>
+     <div><label>Постов в сутки на одну рекламу (тему)</label><input type="number" min="0" id="limMaxPerThread"></div>
+     <div><label>Обменов с партнёрами в сутки</label><input type="number" min="0" id="limMaxExch"></div>
+    </div>
+    <div class="bar" style="margin-top:16px"><button class="pri" id="limSave">Сохранить лимиты</button></div></div>
    <div class="card"><b>Как отключить пользователя</b><p class="hint">В «Пользователях» откройте строку и выберите «Доступ: отключён». Расширение перестанет запускать прогоны при следующей связи с кабинетом (обычно в течение 3 часов или сразу при нажатии «Сделать обмены»).</p></div>
   </section>
  </main>
@@ -155,7 +164,14 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
   <div><label>Оплачено до</label><input type="date" id="dPaid"></div>
   <div><label>Доступ</label><select id="dStatus"><option value="active">включён</option><option value="blocked">отключён</option></select></div>
   <div><label>Причина отключения (увидит пользователь)</label><input id="dReason"></div></div>
- <label>Заметка (видите только вы)</label><textarea id="dNote" rows="2" style="font-family:var(--sans);font-size:14px"></textarea>
+ <label>Лимиты запуска для этой установки (пусто = общие из «Доступ и подписка»)</label>
+<div class="grid">
+ <div><label>Постов в сутки (всего)</label><input type="number" min="0" id="dLimDay" placeholder="общий"></div>
+ <div><label>На один форум</label><input type="number" min="0" id="dLimForum" placeholder="общий"></div>
+ <div><label>На одну рекламу (тему)</label><input type="number" min="0" id="dLimThread" placeholder="общий"></div>
+ <div><label>Обменов в сутки</label><input type="number" min="0" id="dLimExch" placeholder="общий"></div>
+</div>
+<label>Заметка (видите только вы)</label><textarea id="dNote" rows="2" style="font-family:var(--sans);font-size:14px"></textarea>
  <div class="bar" style="margin-top:20px;justify-content:space-between"><div class="bar"><button class="pri" value="save" id="dSave">Сохранить</button><button value="cancel" formnovalidate>Отмена</button></div><button class="danger sm" id="dDel" type="button">Удалить запись</button></div>
 </form></dialog>
 <div class="toast" id="toast"></div>
@@ -239,12 +255,15 @@ function openUser(id) {
   $('dPwd').hidden = !cur.user_id; $('dPwd').onclick = () => openPwd(cur.user_id, cur.account_email);
   $('dPlan').value = cur.plan; $('dPaid').value = cur.paid_until ? cur.paid_until.slice(0, 10) : '';
   $('dStatus').value = cur.status; $('dReason').value = cur.block_reason || ''; $('dNote').value = cur.note || '';
+  const lim = cur.limits || {};
+  $('dLimDay').value = lim.maxPerDay ?? ''; $('dLimForum').value = lim.maxPerForum ?? ''; $('dLimThread').value = lim.maxPerThread ?? ''; $('dLimExch').value = lim.maxExchangesPerDay ?? '';
   $('uDlg').showModal();
 }
 $('uForm').onsubmit = async (e) => {
   if (e.submitter && e.submitter.value !== 'save') return;
   must(await sb.from('installs').update({ plan: $('dPlan').value, paid_until: $('dPaid').value ? new Date($('dPaid').value + 'T23:59:59').toISOString() : null,
-    status: $('dStatus').value, block_reason: $('dReason').value.trim() || null, note: $('dNote').value.trim() || null }).eq('id', cur.id));
+    status: $('dStatus').value, block_reason: $('dReason').value.trim() || null, note: $('dNote').value.trim() || null,
+    limits: readLimits({ maxPerDay: 'dLimDay', maxPerForum: 'dLimForum', maxPerThread: 'dLimThread', maxExchangesPerDay: 'dLimExch' }) }).eq('id', cur.id));
   toast('Сохранено'); loadUsers();
 };
 $('dDel').onclick = async () => {
@@ -444,7 +463,23 @@ $('aAdd').onclick = async () => {
 };
 
 // ---------- доступ и подписка
-async function loadSet() { $('setPlan').checked = (await getSetting('require_plan', false)) === true; }
+const LIM_IDS = { maxPerDay: 'limMaxPerDay', maxPerForum: 'limMaxPerForum', maxPerThread: 'limMaxPerThread', maxExchangesPerDay: 'limMaxExch' };
+function readLimits(map) {
+  const out = {};
+  for (const [k, id] of Object.entries(map)) { const v = $(id).value.trim(); if (v !== '') out[k] = Math.max(0, Math.floor(Number(v))); }
+  return Object.keys(out).length ? out : null;
+}
+async function loadSet() {
+  $('setPlan').checked = (await getSetting('require_plan', false)) === true;
+  const L = await getSetting('limits', {}) || {};
+  for (const [k, id] of Object.entries(LIM_IDS)) $(id).value = L[k] ?? '';
+}
+$('limSave').onclick = async () => {
+  const cur = (await getSetting('limits', {})) || {};
+  const next = { ...cur };
+  for (const [k, id] of Object.entries(LIM_IDS)) { const v = $(id).value.trim(); if (v !== '') next[k] = Math.max(0, Math.floor(Number(v))); }
+  await putSetting('limits', next); toast('Лимиты сохранены. Расширение получит их при следующей связи (до 3 часов или сразу после «Сделать обмены»).');
+};
 $('setSave').onclick = async () => {
   if ($('setPlan').checked && !confirm('Включить обязательную подписку? У всех, у кого нет платного тарифа, бот перестанет работать.')) return;
   await putSetting('require_plan', $('setPlan').checked); toast('Сохранено');
