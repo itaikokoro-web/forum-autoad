@@ -1,5 +1,5 @@
 {
-  "version": "1.22.0",
-  "notes": "вход и регистрация по почте и паролю; вкладка «Что нового?» с обновлениями из админки; связь с разработчиком: чат с прикреплением скриншотов",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.0/forum_autoad_ext.zip"
+  "version": "1.22.1",
+  "notes": "исправлено смещение цифр-счётчиков в меню при новых сообщениях; вход по почте, «Что нового?» и связь с разработчиком (чат со скриншотами)",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.1/forum_autoad_ext.zip"
 }
