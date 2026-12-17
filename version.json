@@ -1,5 +1,5 @@
 {
-  "version": "1.22.3",
-  "notes": "исправлено: красные счётчики в меню не сбрасывались после открытия «Что нового?» и «Связь с разработчиком»",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.3/forum_autoad_ext.zip"
+  "version": "1.22.4",
+  "notes": "исправлено: пустые счётчики в меню больше не показывают красные кружки",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.4/forum_autoad_ext.zip"
 }
