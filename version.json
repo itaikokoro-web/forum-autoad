@@ -1,5 +1,5 @@
 {
-  "version": "1.22.13",
-  "notes": "Ворон сам «говорит» предсказания облачком в меню и во всплывающем окне значка; добавлены пожелания не только про форумы",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.13/forum_autoad_ext.zip"
+  "version": "1.22.14",
+  "notes": "рекомендуемые баннеры на логотипе показываются чаще",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.14/forum_autoad_ext.zip"
 }
