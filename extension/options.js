@@ -5,6 +5,7 @@ import { initCatalog } from './catalog_ui.js';
 import { explain } from './explain.js';
 import { accountInfo, signIn, signUp, signOut, authFetch } from './lib/account.js';
 import { CLOUD } from './lib/cloud.js';
+import { WISHES } from './wishes.js';
 
 const $ = (id) => document.getElementById(id);
 const send = (m) => chrome.runtime.sendMessage(m);
@@ -727,3 +728,16 @@ async function renderRun() {
   $('runNow').textContent = r.active ? (r.current ? `Сейчас: «${r.current}»` : 'Готовлю следующего партнёра…') : (r.endedAt ? 'Закончен в ' + new Date(r.endedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '');
 }
 setInterval(() => { if (document.getElementById('s-log').classList.contains('on')) renderRun(); }, 1000);
+
+// ---------- пожелания и предсказания Ворона в меню
+{
+  let order = [], pos = 0;
+  const next = () => {
+    if (pos >= order.length) { order = WISHES.map((_, i) => i).sort(() => Math.random() - 0.5); pos = 0; }
+    const el = $('omenText'); el.classList.add('fade');
+    setTimeout(() => { el.textContent = WISHES[order[pos++]]; el.classList.remove('fade'); }, 350);
+  };
+  next();
+  let t = setInterval(() => { if (!document.hidden) next(); }, 40000);
+  $('omen').onclick = () => { next(); clearInterval(t); t = setInterval(() => { if (!document.hidden) next(); }, 40000); };
+}
