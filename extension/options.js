@@ -59,6 +59,7 @@ $('exDelAll').onclick = async () => {
   renderPartners(); if (catalog) catalog.draw();
 };
 
+let pf = 'all';   // фильтр на «Партнёрах»: all | bad | ok | new
 async function renderPartners() {
   const body = $('partBody'); body.innerHTML = '';
   const ps = cfg.exchange.partners;
@@ -92,7 +93,20 @@ async function renderPartners() {
     rb.onclick = async () => { if (confirm('Снять все пометки «пропускается»? Бот снова попробует эти форумы.')) { await send({ type: 'unflag', all: true }); renderPartners(); } };
     sk.appendChild(rb);
   }
-  const order = ps.map((p, i) => [p, i]).sort((a, b) => (!!flagOf(a[0]) - !!flagOf(b[0])) || a[1] - b[1]).map((x) => x[0]);
+  // в какую группу попадает партнёр: с ошибкой (последняя попытка неудачная или пометка «пропускается»), без ошибки, ещё не пробовали
+  const kindOf = (p) => { const lh = last[p.id]; if (flagOf(p) || (lh && !['ok', 'dry_run', 'skipped_last_own'].includes(lh.status))) return 'bad'; return lh ? 'ok' : 'new'; };
+  const cnt = { all: ps.length, bad: 0, ok: 0, new: 0 }; for (const p of ps) cnt[kindOf(p)]++;
+  const tabs = $('pfTabs'); tabs.innerHTML = '';
+  for (const [k, label] of [['all', 'Все'], ['bad', 'С ошибкой'], ['ok', 'Без ошибки'], ['new', 'Ещё не пробовали']]) {
+    const b = document.createElement('button'); b.className = 'gtab' + (pf === k ? ' on' : '');
+    b.append(label); const em = document.createElement('em'); em.textContent = String(cnt[k]); b.appendChild(em);
+    b.onclick = () => { pf = k; renderPartners(); }; tabs.appendChild(b);
+  }
+  $('partFilter').style.display = ps.length ? '' : 'none';
+  const q = ($('pfQ').value || '').trim().toLowerCase();
+  const order = ps.map((p, i) => [p, i]).sort((a, b) => (!!flagOf(a[0]) - !!flagOf(b[0])) || a[1] - b[1]).map((x) => x[0])
+    .filter((p) => (pf === 'all' || kindOf(p) === pf) && (!q || (p.name + ' ' + p.url).toLowerCase().includes(q)));
+  $('pfEmpty').style.display = ps.length && !order.length ? 'block' : 'none';
   order.forEach((p, i) => {
     const card = document.createElement('div'); card.className = 'pcard'; card.style.animationDelay = (i * 40) + 'ms';
     const head = document.createElement('div'); head.className = 'phead';
@@ -141,6 +155,7 @@ async function renderPartners() {
     mk('Удалить', () => { if (confirm('Удалить партнёра из списка?')) { cfg.exchange.partners = cfg.exchange.partners.filter((x) => x.id !== p.id); save(); renderPartners(); } }, 'danger');
     card.appendChild(act); body.appendChild(card);
   });
+  failed = ps.filter((p) => { const lh = last[p.id]; return lh && !['ok', 'dry_run', 'skipped_last_own'].includes(lh.status); }).length;
   $('tFailed').textContent = failed; $('tFailedTile').classList.toggle('bad', failed > 0);
 }
 function openPartner(p) {
@@ -391,6 +406,10 @@ async function renderLog() {
   }
   box.scrollTop = box.scrollHeight;
 }
+
+$('pfQ').oninput = () => renderPartners();
+$('tFailedTile').style.cursor = 'pointer'; $('tFailedTile').title = 'Показать партнёров с ошибкой';
+$('tFailedTile').onclick = () => { pf = 'bad'; renderPartners(); $('partFilter').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
 // ---------- вкладка «Размещено»: где реклама прошла по-настоящему
 let doneText = '';

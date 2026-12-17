@@ -144,6 +144,8 @@
  .cban{display:flex;gap:14px;align-items:flex-start;padding:14px 18px;margin:0 0 18px;border:1px solid var(--line);border-left:3px solid var(--acc,#8a6d3b);background:var(--card,transparent)}
  .cban.warn{border-left-color:#c9892b} .cban.bad{border-left-color:var(--bad,#b4413a)}
  .cban p{margin:0;flex:1;white-space:pre-wrap} .cban button{flex:none}
+ .pfilter{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:6px 0 18px} .pfilter .gtabs{margin:0} .pfilter input{width:260px;margin-left:auto}
+ .gtab em{font-style:normal;color:var(--mut);margin-left:4px;font-size:12px}
 </style></head><body><div class="app"><aside class="side">
  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg></div><div><b>Автореклама</b><small>взаимопиар для форумов</small></div></div>
  <nav id="nav"><button data-t="ex" class="on"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c.3-3.2 2.6-5 6-5s5.7 1.8 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3 0 5.6 1.5 6 5"/></svg>Партнёры</button><button data-t="cat"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Каталог форумов</button><button data-t="text"><svg viewBox="0 0 24 24"><path d="M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20zM14.5 7.5l3 3"/></svg>Текст рекламы</button><button data-t="log"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>Журнал</button><button data-t="more"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Ещё</button></nav>
@@ -176,7 +178,9 @@
  <div class="bar"><button class="pri" id="addPartner">+ Добавить партнёра</button>
   <button id="exDry">Пробный прогон</button><span style="display:inline-flex;align-items:baseline;gap:8px;margin-left:10px"><span class="hint">Сколько обменов:</span><input id="exCount" type="number" min="1" max="500" value="10" style="width:64px"></span><button id="exNow">Сделать обмены</button><button id="exStop">Стоп</button><button id="exDelAll" style="margin-left:auto;color:var(--bad)">Удалить всех партнёров</button></div>
  <div class="pskip" id="partSkip"></div>
+ <div class="pfilter" id="partFilter"><div class="gtabs" id="pfTabs"></div><input id="pfQ" placeholder="поиск по названию или адресу"></div>
  <div class="pgrid" id="partBody"></div>
+ <div class="empty" id="pfEmpty" style="display:none">В этом фильтре партнёров нет.</div>
  <div class="empty" id="noPart" style="display:none">Партнёров пока нет.<br>Нажмите «Добавить партнёра» или выберите форумы в «Каталоге форумов».</div>
  <p class="hint">Совет: чтобы бот не выходил из ваших личных аккаунтов, держите расширение в отдельном профиле Chrome, где вы входите только PR-аккаунтами.</p>
 </section>
