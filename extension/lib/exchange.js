@@ -2,7 +2,7 @@
 // затем размещает нашу рекламу у партнёра со ссылкой на то, где стоит его реклама.
 import { ENGINES, CAPTCHA_SEL } from './engines.js';
 import { DEFAULT_CONFIG } from './store.js';
-import { topicTitleOnPage, captureCopyButtons, topicIdOnPage, detectEngine, findCreds, findPrButton, clickPrButton, probeSession, fillLogin, submitLogin, readLoginResult, collectLinks, readCodeBlocks } from './pageprobe.js';
+import { topicTitleOnPage, topicSectionOnPage, codeTopicLinks, captureCopyButtons, topicIdOnPage, detectEngine, findCreds, findPrButton, clickPrButton, probeSession, fillLogin, submitLogin, readLoginResult, collectLinks, readCodeBlocks } from './pageprobe.js';
 import { FetchPage } from './fetchpage.js';
 import { Tabber, openReply, sendReply, sleep, notify, navPromise, unblockTab } from './runner.js';
 import { getRuntime, patchRuntime } from './store.js';
@@ -11,7 +11,7 @@ import { DEFAULT_REPLY } from './store.js';
 
 // Как называют рекламные разделы и темы. Чем выше вес, тем вероятнее, что это нужная тема взаимной рекламы.
 const KW = [
-  [/взаимн[а-яёa-z0-9_]*\s*[-–]?\s*(пиар|реклам)|рекламообмен|обмен[а-яёa-z0-9_]*\s+(реклам|ссыл)|взаимопиар|взаимореклам/i, 12],
+  [/взаимн[а-яёa-z0-9_]*\s*[-–]?\s*(пиар|реклам)|рекламообмен|обмен[а-яёa-z0-9_]*\s+реклам|взаимопиар|взаимореклам/i, 12],
   [/ваш[а-яё]*(\s+[а-яёa-z]+){0,2}\s*[-–—/+&]\s*наш|наш[а-яё]*(\s+[а-яёa-z]+){0,2}\s*[-–—/+&]\s*ваш|ваш[а-яё]*\s+и\s+наш/i, 11],
   [/ваш[а-яё]*\s+объявлен/i, 8],   // «ваши жезлы — наши жезлы», «наша-ваша реклама»
   [/реклама\s+(ваших|других|чужих|партн[а-яёa-z0-9_]+|проект[а-яёa-z0-9_]*|форум[а-яёa-z0-9_]*)|ваша\s+реклам|реклам[а-яёa-z0-9_]*\s+форум/i, 10],
@@ -34,6 +34,9 @@ export const score = (t) => (isBad(t) ? 0 : kwScore(t));
 // для ТЕМ: партнёрские темы (заключение партнёрства, «Наши партнёры», союзы) не годятся никогда.
 // Разделы так не фильтруем: «Реклама и партнёрство» — обычное название рекламного раздела.
 const isBadTopic = (t) => PARTNER_RE.test(t) || isBad(t);
+// Партнёрский РАЗДЕЛ: «партнерка», «Наши партнёры», «Партнёрство» — без рекламных слов. «Реклама и партнёрство» — рекламный.
+// «обмен ссылками» в описании такого раздела — про партнёрство, а не про рекламу.
+export const isPartnerSection = (t) => !!t && PARTNER_RE.test(t) && kwScore(t.replace(new RegExp(PARTNER_RE.source, 'gi'), ' ')) < 4;
 const BADT = { test: isBadTopic };
 export const topicScore = (t) => (isBadTopic(t) ? 0 : kwScore(t));
 const rnd = (a, b) => new Promise((r) => setTimeout(r, a + Math.random() * (b - a)));
@@ -254,6 +257,7 @@ export const titleNum = (t) => {
 export const stem = (t) => t.toLowerCase().replace(/[#№]?\s*\d+\s*(?:-?[а-я]{1,2})?\s*$/i, '').replace(/[^а-яa-z]+/gi, ' ').trim();
 
 
+const isTopic0 = (l, eng) => eng.topicLinkRe.test(l.href) || /viewtopic\.php\?pid=\d+/.test(l.href);
 async function discover(t, partner, eng, log) {
   const base = partner.url.replace(/\/+$/, '');
   await t.open(base + '/');
@@ -264,6 +268,7 @@ async function discover(t, partner, eng, log) {
   const seen = new Set(); const topics = []; const forums = [];
   for (const l of links) {
     if (l.page && !l.last) continue;
+    if (isPartnerSection(l.rowName) || (!isTopic0(l, eng) && isPartnerSection(l.text))) continue;   // темы и подразделы партнёрского раздела — никогда
     const isTopic = eng.topicLinkRe.test(l.href) || /viewtopic\.php\?pid=\d+/.test(l.href);
     let sc = isTopic ? topicScore(l.text) : score(l.text);
     // раздел с «поэтическим» названием: смотрим описание («НЕФРИТОВЫЙ ЖЕЗЛ [реклама]»)
@@ -311,6 +316,7 @@ async function discover(t, partner, eng, log) {
   return { items: out.slice(0, 6), frozen: !!st.frozen, empty: !!st.empty, maint: !!st.maint };
 }
 
+const partnerSectionError = (sec, url) => `тема лежит в разделе «${sec}» — это партнёрский раздел, а не рекламный (${url}). В партнёрских темах бот рекламу не публикует — тема пропускается`;
 const partnerTopicError = (title, url) => `тема «${title}» — партнёрская, а не рекламная (${url}). В партнёрских темах бот рекламу не публикует — форум пропускается`;
 
 // Код принадлежит этому форуму: в нём его адрес или тот же «ник» на другом домене (wildcross.rusff.me ↔ wildcross.ru)
@@ -333,7 +339,7 @@ async function readPartnerAd(t, partner, eng, threadUrl, cfg) {
   }
   return readPartnerAdOn(t, partner, eng, threadUrl);
 }
-async function readPartnerAdOn(t, partner, eng, threadUrl) {
+async function readPartnerAdOn(t, partner, eng, threadUrl, opts = {}) {
   await t.open(threadUrl);
   let r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock });
   if (!r.blocks.length) { await sleep(1500); r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock }); }   // страница могла дорисоваться
@@ -343,9 +349,18 @@ async function readPartnerAdOn(t, partner, eng, threadUrl) {
   const d = r.diag || {};
   const tt = await t.run(topicTitleOnPage, { site: partner.name }).catch(() => '');
   if (tt && PARTNER_RE.test(tt)) return { error: partnerTopicError(tt, threadUrl), partnerTopic: true };
+  const sec = await t.run(topicSectionOnPage, {}).catch(() => '');
+  if (isPartnerSection(sec)) return { error: partnerSectionError(sec, threadUrl), partnerTopic: true };
   if (!r.noPost && !r.blocks.length && (r.quoted || []).length) {   // код рекламы оформлен рамкой-цитатой: берём, если в нём адрес этого форума
     const own = r.quoted.filter((b) => ownsCode(b, partner, d));
     if (own.length) r.blocks = own;
+  }
+  if (!r.noPost && !r.blocks.length && !opts.linked) {   // код лежит в отдельной теме («Код нашей рекламы»), а здесь только ссылка на неё
+    const links = await t.run(codeTopicLinks, { firstPostSel: eng.firstPost }).catch(() => []);
+    for (const u of links || []) {
+      const lr = await readPartnerAdOn(t, partner, eng, u, { linked: true }).catch((e) => ({ error: String(e?.message || e) }));
+      if (!lr.error) return { ...lr, codeThread: u, title: (tt || lr.title || '').slice(0, 200) };
+    }
   }
   if (r.noPost) return { error: `не нашёл сообщений в рекламной теме: страница «${d.title || '?'}» (${d.url || threadUrl}); тема не существует или недоступна PR-аккаунту` };
   if (!r.blocks.length) return { error: `в первом сообщении рекламной темы нет блока «Код:» с рекламой (страница «${d.title || '?'}», сообщение ${d.postId || '?'}, блоков pre: ${d.pre ?? '?'}, загрузка: ${d.ready || '?'})` };
@@ -367,6 +382,7 @@ async function readPartnerAdOn(t, partner, eng, threadUrl) {
   }
   // свой код форума — тот, где есть его адрес (с учётом переезда на другой домен)
   const own = ads.filter((b) => ownsCode(b, partner, d));
+  if (opts.linked && !own.length) return { error: 'в теме по ссылке нет кода рекламы этого форума' };
   const list = own.length ? own : ads;
   const n = Math.max(1, Number(partner.codeIndex) || 1);
   const pick = list[Math.min(n, list.length) - 1];
@@ -403,7 +419,8 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
       }
       if (ENGINES[eng] !== ePar) { await log(`    движок форума: ${eng === 'mybb' ? 'MyBB' : 'rusff/mybb.ru'}`); ePar = ENGINES[eng]; partner.engine = eng; }
     }
-    const retryable = (r) => r.status === 'closed' || r.limitFull || /партнёрская, а не рекламная|нет прав писать|баннерообмен|нет блока «код|не нашёл сообщений|нет поля сообщения|не найдена страница/i.test(r.error || '');
+    const retryable = (r) => r.status === 'closed' || r.limitFull || /партнёрская, а не рекламная|партнёрский раздел|нет прав писать|баннерообмен|нет блока «код|не нашёл сообщений|нет поля сообщения|не найдена страница/i.test(r.error || '');
+    let carried = null;   // код, скопированный из темы, в которую нельзя писать («Код нашей рекламы», закрыта)
     const attempt = async (threadUrl) => {
       extra.partnerThread = threadUrl;
       await log(`    тема: ${threadUrl}`);
@@ -418,12 +435,17 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
           await log(`    беру запомненный код рекламы (скопирован ${Math.max(1, Math.round((Date.now() - c.ts) / 60000))} мин назад), страницу не загружаю.`);
         } else {
           let r = await readPartnerAd(tp, partner, ePar, threadUrl, cfg);
-          if (r.error) {   // возможно, раздел виден только после входа
+          if (r.error && !r.partnerTopic) {   // возможно, раздел виден только после входа
             const la = await ensureLogin(tp, partner, ePar, cfg, log, { pages: [threadUrl] });
             if (la) return { ...la, extra };
             r = await readPartnerAd(tp, partner, ePar, threadUrl, cfg);
           }
+          if (r.error && carried && /нет блока «код/i.test(r.error)) {   // код взяли в отдельной теме (закрытой для ответов) — публикуем его здесь
+            await log(`    в этой теме кода нет — беру код рекламы из темы ${carried.from}`);
+            r = { text: carried.text, title: '' };
+          }
           if (r.error) return { status: 'error', error: r.error, extra };
+          if (r.codeThread) await log(`    код рекламы лежит в отдельной теме: ${r.codeThread}`);
           partnerAd = r.text; if (r.title) extra.partnerTitle = r.title;
           extra.adFresh = { thread: threadUrl, text: partnerAd, title: r.title || '' };
           await log(`    скопировано ${partnerAd.length} симв.: ${partnerAd.slice(0, 80).replace(/\s+/g, ' ')}…`);
@@ -444,7 +466,10 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
         const tt = await tp.run(topicTitleOnPage, { site: partner.name }).catch(() => '');
         if (tt && !extra.partnerTitle) extra.partnerTitle = tt.slice(0, 200);
         if (tt && PARTNER_RE.test(tt)) return { status: 'error', error: partnerTopicError(tt, threadUrl), extra };
+        const sec = await tp.run(topicSectionOnPage, {}).catch(() => '');
+        if (isPartnerSection(sec)) return { status: 'error', error: partnerSectionError(sec, threadUrl), extra };
       }
+      if (readyPar.status !== 'ready' && partnerAd && !carried) carried = { text: partnerAd, from: threadUrl };   // тема с кодом, но писать в неё нельзя
       if (readyPar.status !== 'ready') return { status: readyPar.status, error: readyPar.error, limitFull: readyPar.limitFull, limitTitle: ((readyPar.error || '').match(/тема «([^»]+)» заполнена/) || [])[1] || '', extra };
       return { status: 'ready', tp, readyPar, openPar, partnerAd, ourPostUrl, threadUrl, extra, started, prepMs: Date.now() - started, ePar };
     };
@@ -476,7 +501,7 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
         if (r.status === 'ready') return r;
         last = r;
         if (r.limitFull) { full.push({ stem: stem(c.text || r.limitTitle || ''), n: titleNum(c.text || r.limitTitle || '') }); fullUrl = url2; }
-        else if (r.status === 'closed' && !fullUrl) fullUrl = url2;   // закрытая старая тема: новая обычно лежит в том же разделе
+        else if ((r.status === 'closed' || /нет прав писать/i.test(r.error || '')) && !fullUrl) fullUrl = url2;   // закрытая тема (или тема только с кодом): рекламная обычно лежит в том же разделе   // закрытая старая тема: новая обычно лежит в том же разделе
         if (!retryable(r)) return r;
         await log(`    тема не подошла (${String(r.error || r.status).slice(0, 110)}), пробую другую.`, 'warn');
       }
@@ -492,7 +517,7 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
             const tl = (await tp.run(collectLinks, { hrefRe: ePar.topicLinkRe.source, within: ePar.topicList || '.tclcon, .subject_new, .subject_old, [id^=tid_], .topictitle, .topic-title' })).filter((l) => !l.last && !l.page && !l.closed && !BADT.test(l.text));
             const fresh = tl.map((l) => ({ href: topicBase(l.href, ePar), text: l.text })).filter((x) => !tried.has(x.href) && !full.some((f) => f.stem === stem(x.text) && titleNum(x.text) <= f.n))
               .sort((a, b) => titleNum(b.text) - titleNum(a.text));
-            if (fresh.length) { await log(`    тема заполнена — в разделе «${sec.text}» пробую: ` + fresh.slice(0, 3).map((x) => `«${x.text}»`).join(', ')); list = fresh.slice(0, 3); attempts = Math.min(attempts, 5); round--; continue; }
+            if (fresh.length) { await log(`    в разделе «${sec.text}» пробую: ` + fresh.slice(0, 3).map((x) => `«${x.text}»`).join(', ')); list = fresh.slice(0, 3); attempts = Math.min(attempts, 5); round--; continue; }
           }
         } catch {}
       }

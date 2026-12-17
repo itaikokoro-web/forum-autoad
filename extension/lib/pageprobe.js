@@ -311,6 +311,7 @@ export function collectLinks(a) {
       last: !!el.closest("[class*=lastpost], [class*=last-post], .tcr, .news-item, [class*=news]"),
       closed: !!(row && (row.matches('.iclosed, [class*=closed]') || row.querySelector('.closedatafield, [class*=closed], .iclosed'))),
       // название раздела в той же строке главной: ссылка «последнее сообщение» в строке раздела «Реклама»
+      rowName: (() => { const tr = el.closest('tr, .forum, li.forum'); const f = tr && tr.querySelector("a[href*='viewforum.php'], a[href*='forumdisplay.php'], a[href*='forum-']"); return f && f !== el ? (f.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80) : ''; })(),
       rowHead: (() => { const tr = el.closest('tr, .forum, li.forum'); const f = tr && tr.querySelector("a[href*='viewforum.php'], a[href*='forumdisplay.php'], a[href*='forum-']"); return f && f !== el ? ((f.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80) + (tags ? ' ' + tags : '')) : ''; })(),
       page: /^\d+$/.test(text) || /[?&]p=\d+/.test(el.href) && /^\d+$/.test(text) });
   }
@@ -436,6 +437,37 @@ export function formExtract(a) {
   return { found: true, captcha, errors, action, method: (form.getAttribute('method') || 'get').toLowerCase(), enctype: form.getAttribute('enctype') || '',
     acceptCharset: form.getAttribute('accept-charset') || '', msgName: ta.name, fields, submit: sub && sub.name ? [sub.name, sub.value || sub.textContent.trim()] : null,
     hasLoginForm: !!document.querySelector(a.loginForm) };
+}
+
+// Раздел, в котором лежит открытая тема: последняя ссылка на раздел в «хлебных крошках» («Форум » Реклама » …»).
+export function topicSectionOnPage() {
+  const links = [...document.querySelectorAll('#pun-crumbs1 a, #pun-crumbs2 a, .crumbs a, .navigation a, .breadcrumb a, .linkst a')]
+    .filter((a) => /viewforum\.php|forumdisplay\.php|\/forum-\d+|\/f\d+-/.test(a.getAttribute('href') || ''));
+  const a = links.pop();
+  return a ? (a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+}
+
+// Ссылки из первого сообщения на отдельную тему с кодом рекламы («Код нашей рекламы» → viewtopic.php?id=6121):
+// так делают форумы, где код лежит в закрытой теме, а листовки оставляют в другой.
+export function codeTopicLinks(a) {
+  const post = document.querySelector(a.firstPostSel);
+  if (!post) return [];
+  const here = new URL(a.pageUrl || location.href);
+  const curId = here.searchParams.get('id') || here.searchParams.get('tid') || '';
+  const out = [];
+  for (const el of post.querySelectorAll('a[href]')) {
+    if (el.closest('.sig, .post-sig')) continue;
+    let u; try { u = new URL(el.getAttribute('href'), here.href); } catch { continue; }
+    if (u.host.replace(/^www\./, '') !== here.host.replace(/^www\./, '')) continue;
+    if (!/viewtopic\.php\?(.*&)?(id|pid)=\d+|showthread\.php|\/topic-\d+|\/t\d+-/.test(u.href)) continue;
+    const id = u.searchParams.get('id') || u.searchParams.get('tid') || '';
+    if (id && id === curId) continue;
+    const tx = ((el.textContent || '') + ' ' + (el.title || '')).replace(/\s+/g, ' ').trim();
+    if (!/код|реклам|листовк|баннер|пиар/i.test(tx) || /баннерообмен|правил|партн/i.test(tx)) continue;
+    if (!out.includes(u.href)) out.push(u.href);
+    if (out.length >= 2) break;
+  }
+  return out;
 }
 
 // Заголовок открытой темы (h1 / заголовок страницы). Самодостаточная функция для chrome.scripting.
