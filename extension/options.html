@@ -148,7 +148,7 @@
  .gtab em{font-style:normal;color:var(--mut);margin-left:4px;font-size:12px}
 </style></head><body><div class="app"><aside class="side">
  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg></div><div><b>Автореклама</b><small>взаимопиар для форумов</small></div></div>
- <nav id="nav"><button data-t="ex" class="on"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c.3-3.2 2.6-5 6-5s5.7 1.8 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3 0 5.6 1.5 6 5"/></svg>Партнёры</button><button data-t="cat"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Каталог форумов</button><button data-t="text"><svg viewBox="0 0 24 24"><path d="M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20zM14.5 7.5l3 3"/></svg>Текст рекламы</button><button data-t="log"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>Журнал</button><button data-t="news"><svg viewBox="0 0 24 24"><path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3V5z"/><path d="M8 9h7M8 12h7M8 15h4"/></svg>Что нового? <em id="newsBadge" style="font-style:normal;color:var(--bad);margin-left:4px"></em></button><button data-t="more"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Ещё</button></nav>
+ <nav id="nav"><button data-t="ex" class="on"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c.3-3.2 2.6-5 6-5s5.7 1.8 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3 0 5.6 1.5 6 5"/></svg>Партнёры</button><button data-t="cat"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Каталог форумов</button><button data-t="text"><svg viewBox="0 0 24 24"><path d="M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20zM14.5 7.5l3 3"/></svg>Текст рекламы</button><button data-t="log"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>Журнал</button><button data-t="news"><svg viewBox="0 0 24 24"><path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3V5z"/><path d="M8 9h7M8 12h7M8 15h4"/></svg>Что нового? <em id="newsBadge" style="font-style:normal;color:var(--bad);margin-left:4px"></em></button><button data-t="fb" id="navFb" style="display:none"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Связь с разработчиком <em id="fbBadge" style="font-style:normal;color:var(--bad);margin-left:4px"></em></button><button data-t="more"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Ещё</button></nav>
  <div class="side-foot"><div class="themes" aria-label="Тема оформления"><button data-theme-set="light">светлая</button><button data-theme-set="dark">тёмная</button><button data-theme-set="auto">авто</button></div><div id="ver"></div></div></aside>
 <main class="main">
 <div id="cloudBanners"></div>
@@ -240,6 +240,32 @@
 
 
 
+<style>
+.fb-wrap{display:grid;grid-template-columns:260px 1fr;gap:26px;align-items:start}
+.fb-side{display:flex;flex-direction:column;gap:14px}
+.fb-item{border-top:1px solid var(--b);padding:12px 0;cursor:pointer}
+.fb-item.on{border-left:2px solid var(--t);padding-left:10px}
+.fb-item small{display:block;color:var(--mut);margin-top:4px}
+.fb-msgs{display:flex;flex-direction:column;gap:12px;min-height:200px;max-height:520px;overflow:auto;padding:4px 2px 12px}
+.fb-b{max-width:82%;padding:10px 14px;border:1px solid var(--b2);background:var(--card);white-space:pre-wrap;font:300 15px/1.5 var(--sans)}
+.fb-b.me{align-self:flex-end;border-color:var(--t)}
+.fb-b small{display:block;color:var(--mut);font-size:12px;margin-bottom:6px}
+.fb-b img{max-width:100%;max-height:300px;display:block;margin-top:8px;cursor:zoom-in}
+#fbText{width:100%}
+</style>
+<section id="s-fb"><div class="page-h"><div><h2>Связь с разработчиком</h2><p>Опишите баг или вопрос. Скриншот можно прикрепить кнопкой или вставить из буфера (Ctrl+V). Диалог не пропадает, пока разработчик не отметит его решённым.</p></div></div>
+ <div class="fb-wrap">
+  <div class="fb-side"><button id="fbNew" class="pri">Новый вопрос</button>
+   <div class="gtabs" id="fbFilter"><button class="gtab on" data-f="open">Открытые</button><button class="gtab" data-f="resolved">Решённые</button></div>
+   <div id="fbList"></div></div>
+  <div class="fb-main">
+   <div id="fbHead" class="hint" style="margin-bottom:10px"></div>
+   <div class="fb-msgs" id="fbMsgs"></div>
+   <div id="fbCompose" style="margin-top:14px"><textarea id="fbText" rows="3" placeholder="Что случилось? Что делали перед этим? Скриншот: Ctrl+V прямо сюда"></textarea>
+    <div class="bar"><input type="file" id="fbFile" accept="image/png,image/jpeg,image/webp" hidden><button id="fbAttach">Прикрепить скриншот</button><span class="hint" id="fbAtt"></span><button class="pri" id="fbSend" style="margin-left:auto">Отправить</button></div>
+    <div id="fbMsg" class="hint"></div></div>
+  </div></div>
+</section>
 <section id="s-news"><div class="page-h"><div><h2>Что нового?</h2><p>Обновления расширения и важные сообщения от разработчика.</p></div></div>
   <div class="bar"><button id="newsAll">Отметить всё прочитанным</button><span class="hint" id="newsCnt"></span></div>
   <div id="newsList"></div>

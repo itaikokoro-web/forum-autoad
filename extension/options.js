@@ -3,7 +3,8 @@ import { render, countVariants } from './lib/spintax.js';
 import { guessEngine } from './lib/engines.js';
 import { initCatalog } from './catalog_ui.js';
 import { explain } from './explain.js';
-import { accountInfo, signIn, signUp, signOut } from './lib/account.js';
+import { accountInfo, signIn, signUp, signOut, authFetch } from './lib/account.js';
+import { CLOUD } from './lib/cloud.js';
 
 const $ = (id) => document.getElementById(id);
 const send = (m) => chrome.runtime.sendMessage(m);
@@ -27,6 +28,7 @@ document.querySelectorAll('#nav button').forEach((b) => (b.onclick = () => {
   if (b.dataset.t === 'more') { renderReport(); helperState(); $('autoUpdate').checked = cfg.settings.autoUpdate !== false; }
   if (b.dataset.t === 'log') { renderLog(); renderFails(); renderDone(); renderRun(); }
   if (b.dataset.t === 'news') renderNews(true);
+  if (b.dataset.t === 'fb') fbOpenTab();
 }));
 
 // ---------- взаимопиар
@@ -579,6 +581,8 @@ $('newsAll').onclick = async () => { const r = await getRuntime(); const ids = (
 async function renderAuth() {
   const a = await accountInfo();
   $('authOut').hidden = !!a; $('authSigned').hidden = !a;
+  $('navFb').style.display = a ? '' : 'none';
+  if (a) fbLoadList().catch(() => {});
   if (a) $('authWho').textContent = a.email;
 }
 const authMsg = (id, text, bad) => { const e = $(id); e.textContent = text; e.style.color = bad ? 'var(--bad)' : ''; };
@@ -597,6 +601,102 @@ async function authDo(fn, okText) {
 $('authIn').onclick = () => authDo(signIn, 'Вы вошли. Установка привязана к аккаунту.');
 $('authUp').onclick = () => authDo(signUp, 'Готово. Аккаунт создан и вход выполнен.');
 $('authOutBtn').onclick = async () => { await signOut(); authMsg('authMsg2', 'Вы вышли из аккаунта.', false); await renderAuth(); };
+
+// ---------- связь с разработчиком (чат; только для вошедших)
+const fb = { threads: [], cur: null, filter: 'open', file: null, urls: new Map() };
+const FB_MAX = 5 * 1024 * 1024;
+const fbErr = (t, bad = true) => { const e = $('fbMsg'); e.textContent = t || ''; e.style.color = bad ? 'var(--bad)' : ''; };
+const fbRpc = (fn, body) => authFetch('/rest/v1/rpc/' + fn, { json: body });
+async function fbSignedUrl(path) {
+  const hit = fb.urls.get(path); if (hit && hit.exp > Date.now()) return hit.url;
+  const d = await authFetch('/storage/v1/object/sign/feedback/' + path, { json: { expiresIn: 3600 } });
+  const url = CLOUD.url.replace(/\/+$/, '') + '/storage/v1' + d.signedURL;
+  fb.urls.set(path, { url, exp: Date.now() + 50 * 60e3 });
+  return url;
+}
+async function fbLoadList() {
+  fb.threads = await fbRpc('fb_list', {});
+  const unread = fb.threads.filter((t) => t.user_unread).length;
+  $('fbBadge').textContent = unread ? String(unread) : '';
+  fbDrawList();
+}
+function fbDrawList() {
+  const list = fb.threads.filter((t) => t.status === fb.filter);
+  $('fbList').innerHTML = '';
+  if (!list.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = fb.filter === 'open' ? 'Открытых вопросов нет.' : 'Решённых пока нет.'; $('fbList').appendChild(p); }
+  for (const t of list) {
+    const d = document.createElement('div'); d.className = 'fb-item' + (fb.cur && fb.cur.id === t.id ? ' on' : '');
+    const h = document.createElement('div'); h.style.font = '400 16px var(--sans)'; h.textContent = (t.user_unread ? '● ' : '') + t.title;
+    const m = document.createElement('small'); m.textContent = new Date(t.updated_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + (t.status === 'resolved' ? ' · решено' : '');
+    d.append(h, m); d.onclick = () => fbOpen(t.id); $('fbList').appendChild(d);
+  }
+}
+async function fbOpen(id) {
+  fb.cur = await fbRpc('fb_thread', { p_thread: id });
+  fbErr('');
+  await fbLoadList();
+  fbRenderThread();
+}
+async function fbRenderThread() {
+  const box = $('fbMsgs'); box.innerHTML = '';
+  const c = fb.cur;
+  $('fbHead').textContent = c ? (c.status === 'resolved' ? 'Вопрос решён. Напишите, если проблема вернулась: диалог откроется снова.' : 'Диалог: ' + c.title) : 'Новый вопрос. Опишите, что случилось, и при необходимости приложите скриншот.';
+  if (!c) { $('fbCompose').hidden = false; return; }
+  for (const m of c.messages) {
+    const b = document.createElement('div'); b.className = 'fb-b' + (m.author === 'user' ? ' me' : '');
+    const who = document.createElement('small'); who.textContent = (m.author === 'user' ? 'Вы' : 'Разработчик') + ' · ' + new Date(m.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const txt = document.createElement('div'); txt.textContent = m.body || '';
+    b.append(who); if (m.body) b.append(txt);
+    if (m.image_path) {
+      const img = document.createElement('img'); img.alt = 'скриншот'; img.onclick = async () => window.open(await fbSignedUrl(m.image_path), '_blank');
+      fbSignedUrl(m.image_path).then((u) => (img.src = u)).catch(() => (img.alt = 'не удалось открыть скриншот'));
+      b.append(img);
+    }
+    box.appendChild(b);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+async function fbOpenTab() {
+  if (!(await accountInfo())) return;
+  try { await fbLoadList(); if (fb.cur) await fbOpen(fb.cur.id); else fbRenderThread(); } catch (e) { fbErr(String(e.message || e)); }
+}
+function fbSetFile(f) {
+  if (!f) { fb.file = null; $('fbAtt').textContent = ''; return; }
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(f.type)) { fbErr('Можно прикрепить PNG, JPEG или WebP.'); return; }
+  if (f.size > FB_MAX) { fbErr('Скриншот больше 5 МБ. Сделайте снимок меньше или сожмите.'); return; }
+  fb.file = f; $('fbAtt').textContent = 'Скриншот: ' + (f.name || 'из буфера'); fbErr('', false);
+}
+$('fbAttach').onclick = () => $('fbFile').click();
+$('fbFile').onchange = () => fbSetFile($('fbFile').files[0]);
+$('fbText').addEventListener('paste', (e) => {
+  const it = [...(e.clipboardData?.items || [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
+  if (it) { e.preventDefault(); fbSetFile(it.getAsFile()); }
+});
+$('fbNew').onclick = () => { fb.cur = null; $('fbText').value = ''; fbSetFile(null); fbRenderThread(); fbDrawList(); };
+document.querySelectorAll('#fbFilter [data-f]').forEach((b) => b.onclick = () => {
+  fb.filter = b.dataset.f;
+  document.querySelectorAll('#fbFilter [data-f]').forEach((x) => x.classList.toggle('on', x === b));
+  fbDrawList();
+});
+$('fbSend').onclick = async () => {
+  const text = $('fbText').value.trim(); const file = fb.file;
+  if (!text && !file) { fbErr('Напишите сообщение или прикрепите скриншот.'); return; }
+  $('fbSend').disabled = true; fbErr('', false);
+  try {
+    const me = await accountInfo();
+    let path = null;
+    if (file) {
+      const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+      path = `${me.id}/${crypto.randomUUID()}.${ext}`;
+      await authFetch('/storage/v1/object/feedback/' + path, { raw: file, type: file.type });
+    }
+    const threadId = await fbRpc('fb_send', { p_thread: fb.cur ? fb.cur.id : null, p_body: text, p_image: path });
+    $('fbText').value = ''; fbSetFile(null);
+    await fbOpen(threadId);
+  } catch (e) { fbErr(String(e.message || e)); }
+  finally { $('fbSend').disabled = false; }
+};
+setInterval(() => { if ($('s-fb').classList.contains('on')) fbOpenTab(); }, 30000);
 
 $('accCopy').onclick = async () => { try { await navigator.clipboard.writeText($('accId').textContent); $('accCopy').textContent = 'Скопировано'; setTimeout(() => ($('accCopy').textContent = 'Скопировать'), 1500); } catch {} };
 chrome.storage.onChanged.addListener((ch) => { if (ch.runtime && JSON.stringify((ch.runtime.newValue || {}).cloud) !== JSON.stringify((ch.runtime.oldValue || {}).cloud)) renderCloud(); });
