@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Автореклама — настройки</title><link rel="stylesheet" href="ui.css"><script src="theme.js"></script>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Ворон — взаимный PR для форумов</title><link rel="stylesheet" href="ui.css"><script src="theme.js"></script>
 <style>
  .app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
  .side{position:sticky;top:0;height:100vh;padding:48px 0 30px 38px;display:flex;flex-direction:column;gap:56px;border-right:1px solid var(--b)}
@@ -226,8 +226,26 @@ dialog::backdrop{background:rgba(26,29,43,.45);backdrop-filter:blur(2px)}
 .promo-row a{border-radius:12px;overflow:hidden;border-color:var(--b)}
 .promo-row a.txt{font:500 15px var(--sans);background:var(--bg)}
 .promo-row a:hover{border-color:var(--acc)}
+
+/* логотип-перевёртыш: на обороте показывается баннер из кабинета */
+.brand{perspective:900px;height:92px;margin:-6px -6px 0}
+.flip{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.45,.05,.25,1)}
+.flip.on{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:14px;display:flex;flex-direction:column;justify-content:center;padding:6px}
+.face.front{padding-left:6px}
+.face.back{transform:rotateY(180deg);align-items:center;justify-content:center;overflow:hidden;background:rgba(255,255,255,.07);border:1px solid rgba(136,186,200,.28);text-decoration:none;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.face.back img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;display:block}
+.face.back .bt{color:#e6eef2;font:500 14px/1.35 var(--sans);text-align:center;padding:0 8px}
+.face.back .bl{position:absolute;left:8px;top:6px;font:600 9px var(--sans);letter-spacing:.16em;color:#a9c7d1;text-transform:uppercase;background:rgba(26,29,43,.55);padding:2px 6px;border-radius:6px}
+.face.back:hover{border-color:#88bac8}
+.side{gap:34px}
+
+.face.front{flex-direction:row;align-items:center;gap:10px;padding:4px 4px 4px 0}
+.face.front .raven{width:60px;height:60px;flex:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}
+.face.front .wm b{display:block;color:#fff;font:600 24px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase}
+.face.front .wm small{display:block;margin-top:6px;color:#a9c7d1;font:400 11.5px/1.3 var(--sans);font-style:normal;max-width:118px}
 </style></head><body><div class="app"><aside class="side">
- <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg></div><div><b>Автореклама</b><small>взаимопиар для форумов</small></div></div>
+ <div class="brand" id="brand"><div class="flip" id="flip"><div class="face front"><img class="raven" src="icons/raven.svg" alt=""><div class="wm"><b>Ворон</b><small>взаимный PR для форумов</small></div></div><a class="face back" id="brandBack" target="_blank" rel="noopener noreferrer"></a></div></div>
  <nav id="nav"><button data-t="ex" class="on"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c.3-3.2 2.6-5 6-5s5.7 1.8 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3 0 5.6 1.5 6 5"/></svg>Взаимный PR</button><button data-t="cat"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Каталог форумов</button><button data-t="text"><svg viewBox="0 0 24 24"><path d="M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20zM14.5 7.5l3 3"/></svg>Текст рекламы</button><button data-t="log"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>Журнал</button><button data-t="news"><svg viewBox="0 0 24 24"><path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3V5z"/><path d="M8 9h7M8 12h7M8 15h4"/></svg>Что нового? <em id="newsBadge" class="nb" style="font-style:normal"></em></button><button data-t="more"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Настройки</button></nav>
  <div class="side-foot"><div class="themes" aria-label="Тема оформления"><button data-theme-set="light">светлая</button><button data-theme-set="dark">тёмная</button><button data-theme-set="auto">авто</button></div><div id="ver"></div></div></aside>
 <main class="main">
@@ -417,7 +435,6 @@ dialog::backdrop{background:rgba(26,29,43,.45);backdrop-filter:blur(2px)}
  <div class="bar" style="justify-content:flex-end"><button type="button" id="pCancel">Отмена</button><button type="submit" class="pri">Сохранить</button></div>
 </form></dialog>
 
-<div id="promo" class="promo" hidden><div class="promo-h">Рекомендуем</div><div class="promo-row" id="promoRow"></div></div>
 </main><button id="fbFab" class="fab" title="Связь с разработчиком" hidden><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><em id="fbBadge" class="nb"></em></button>
 <div id="fbPanel" class="fbpop" hidden>
  <div class="fbpop-h"><b>Связь с разработчиком</b><button id="fbNew" class="link">новый вопрос</button><button id="fbClose" class="link" title="Свернуть">✕</button></div>

@@ -9,7 +9,7 @@ async function refresh() {
   const hrs = `${s.hours[0]}:00–${s.hours[1]}:00`;
   const stEl = $('state'); stEl.textContent = s.busy ? 'работает…' : s.enabled ? 'включено' : 'выключено'; stEl.className = 'state' + (s.enabled || s.busy ? ' on' : '');
   $('sOk').textContent = s.todayOk; $('sDue').textContent = s.due;
-  $('st').textContent = `Окно работы ${hrs}${s.activeNow ? '' : ' · сейчас вне окна'} · тем в расписании: ${s.jobs}`;
+  $('st').textContent = `Окно работы ${hrs}${s.activeNow ? '' : ' · сейчас вне окна'} · партнёров: ${s.jobs}`;
   const { log } = await chrome.storage.local.get('log');
   const lines = (log || []).slice(-30);
   const box = $('lg');
@@ -30,7 +30,7 @@ $('toggle').onclick = async () => {
 };
 $('dry').onclick = async () => { await send({ type: 'runNow', dry: true }); };
 $('now').onclick = async () => {
-  if (confirm('Реально отправить сообщения на форумы (всё, что «созрело» по расписанию)?')) await send({ type: 'runNow', dry: false });
+  if (confirm('Сделать обмены с партнёрами, готовыми к обмену? Бот разместит их рекламу у вас и вашу у них.')) await send({ type: 'runNow', dry: false, scope: 'exchange' });
 };
 $('stop').onclick = () => send({ type: 'stop' });
 $('opts').onclick = () => chrome.runtime.openOptionsPage();

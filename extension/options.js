@@ -435,18 +435,40 @@ chrome.storage.onChanged.addListener((ch) => {
 
 // ---------- админ-кабинет: объявления, доступ, ID пользователя
 // Баннеры внизу страницы: задаются в админке (settings.banners), приходят вместе с ответом кабинета
+// Баннеры из кабинета (settings.banners): логотип в углу время от времени переворачивается и показывает баннер на обороте
+const FLIP_EVERY = 25000, FLIP_SHOW = 7000;
+let flipList = [], flipIdx = 0, flipTimer = null, flipHold = false;
 function renderPromo(c) {
-  const all = (((c || {}).settings || {}).banners || []).filter((b) => b && b.active !== false && (b.img || b.title) && /^https?:\/\//.test(b.url || ''));
-  const row = $('promoRow'); row.innerHTML = '';
-  const list = all.slice().sort(() => Math.random() - 0.5).slice(0, 6);
-  for (const b of list) {
-    const a = document.createElement('a'); a.href = b.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = b.title || '';
-    if (b.img && /^https?:\/\//.test(b.img)) { const i = document.createElement('img'); i.src = b.img; i.alt = b.title || ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; i.onerror = () => a.remove(); a.appendChild(i); }
-    else { a.className = 'txt'; a.textContent = b.title; }
-    row.appendChild(a);
-  }
-  $('promo').hidden = !list.length;
+  const ok = (u) => /^https?:\/\//.test(u || '');
+  const all = (((c || {}).settings || {}).banners || []).filter((b) => b && b.active !== false && (b.img || b.title) && ok(b.url));
+  const key = JSON.stringify(all);
+  if (renderPromo.key === key) return;
+  renderPromo.key = key;
+  flipList = all.slice().sort(() => Math.random() - 0.5); flipIdx = 0;
+  clearTimeout(flipTimer); $('flip').classList.remove('on');
+  if (flipList.length) flipTimer = setTimeout(flipShow, 6000);   // первый раз — вскоре после открытия
 }
+function flipFill(b) {
+  const back = $('brandBack'); back.innerHTML = ''; back.href = b.url; back.title = b.title || '';
+  const lbl = document.createElement('span'); lbl.className = 'bl'; lbl.textContent = 'реклама';
+  if (b.img && /^https?:\/\//.test(b.img)) { const i = document.createElement('img'); i.src = b.img; i.alt = b.title || ''; i.referrerPolicy = 'no-referrer'; back.append(i); }
+  else { const t = document.createElement('span'); t.className = 'bt'; t.textContent = b.title; back.append(t); }
+  back.append(lbl);
+}
+function flipShow() {
+  if (!flipList.length) return;
+  if (document.hidden) { flipTimer = setTimeout(flipShow, 5000); return; }
+  flipFill(flipList[flipIdx % flipList.length]); flipIdx++;
+  $('flip').classList.add('on');
+  flipTimer = setTimeout(flipBack, FLIP_SHOW);
+}
+function flipBack() {
+  if (flipHold) { flipTimer = setTimeout(flipBack, 1000); return; }   // пока на баннер навели мышь — не переворачиваем обратно
+  $('flip').classList.remove('on');
+  flipTimer = setTimeout(flipShow, FLIP_EVERY);
+}
+$('brandBack').addEventListener('mouseenter', () => { flipHold = true; });
+$('brandBack').addEventListener('mouseleave', () => { flipHold = false; });
 async function renderCloud() {
   const rt = await getRuntime(); const c = rt.cloud || {};
   renderPromo(c);
