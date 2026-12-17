@@ -33,6 +33,11 @@ function translate(m) {
   if (t.includes('rate limit') || t.includes('too many')) return 'Слишком много попыток. Подождите немного.';
   if (t.includes('already_linked')) return 'Эта установка уже привязана к другому аккаунту.';
   if (t.includes('not_signed_in')) return 'Сначала войдите в аккаунт.';
+  if (t.includes('empty_message')) return 'Напишите сообщение или прикрепите скриншот.';
+  if (t.includes('too_long')) return 'Сообщение слишком длинное: до 4000 знаков.';
+  if (t.includes('not_found')) return 'Диалог не найден.';
+  if (t.includes('bad_image')) return 'Этот файл нельзя прикрепить.';
+  if (t.includes('payload too large') || t.includes('exceeded')) return 'Файл больше 5 МБ.';
   if (t.includes('bad_secret') || t.includes('bad_id')) return 'Установка не опознана. Попробуйте позже.';
   return m;
 }
@@ -44,7 +49,10 @@ async function saveSession(d) {
 
 export async function accountInfo() {
   const a = (await getRuntime()).cloudAuth;
-  return a && a.access ? { email: a.email || '' } : null;
+  if (!a || !a.access) return null;
+  let id = '';
+  try { id = JSON.parse(atob(a.access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || ''; } catch { /* токен не разобран */ }
+  return { email: a.email || '', id };
 }
 
 // Регистрация. Если в Supabase включено подтверждение почты, сессии ещё нет: просим подтвердить.
@@ -99,3 +107,19 @@ export async function linkInstall() {
   await cloudPing();
   return { linked: true };
 }
+
+// Запрос от имени вошедшего пользователя (обратная связь, скриншоты). Без входа — понятная ошибка.
+export async function authFetch(path, { method = 'POST', json, raw, type } = {}) {
+  const token = await freshToken();
+  if (!token) throw new Error('Войдите в аккаунт, чтобы писать разработчику.');
+  const headers = { apikey: CLOUD.key, Authorization: `Bearer ${token}` };
+  let body;
+  if (raw) { body = raw; headers['Content-Type'] = type || 'application/octet-stream'; }
+  else if (json !== undefined) { body = JSON.stringify(json); headers['Content-Type'] = 'application/json'; }
+  const r = await fetch(`${base()}${path}`, { method, headers, body, signal: AbortSignal.timeout(30000) });
+  const t = await r.text();
+  let data = null; try { data = t ? JSON.parse(t) : null; } catch { data = { raw: t }; }
+  if (!r.ok) throw new Error(translate(String((data && (data.msg || data.message || data.error || data.error_description)) || `ошибка ${r.status}`)));
+  return data;
+}
+export const isSignedIn = async () => !!(await accountInfo());
