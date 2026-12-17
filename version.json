@@ -1,5 +1,5 @@
 {
-  "version": "1.20.2",
-  "notes": "на «Партнёрах» фильтр: все / с ошибкой / без ошибки / ещё не пробовали, и поиск по названию",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.20.2/forum_autoad_ext.zip"
+  "version": "1.20.3",
+  "notes": "в «Аккаунте» убраны пояснение про данные и строка тарифа",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.20.3/forum_autoad_ext.zip"
 }
