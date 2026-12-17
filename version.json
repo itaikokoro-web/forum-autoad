@@ -1,5 +1,5 @@
 {
-  "version": "1.22.14",
-  "notes": "рекомендуемые баннеры на логотипе показываются чаще",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.14/forum_autoad_ext.zip"
+  "version": "1.23.0",
+  "notes": "быстрая отправка: бот читает темы и публикует без открытия вкладок, когда форум позволяет; обмены считаются отдельно для каждого вашего форума — рекламу второго форума можно запускать по тем же партнёрам",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.23.0/forum_autoad_ext.zip"
 }
