@@ -99,8 +99,8 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
   </section>
 
   <section id="s-ann">
-   <div class="page-h"><div><h2>Объявления</h2><p>Показываются в расширении сверху страницы настроек, пока пользователь не нажмёт «Понятно».</p></div></div>
-   <div class="card"><label>Текст объявления</label><textarea id="aText" rows="3" style="font-family:var(--sans);font-size:15px"></textarea>
+   <div class="page-h"><div><h2>Объявления</h2><p>Обычные объявления попадают во вкладку «Что нового?» расширения. Важные и срочные, кроме того, показываются сверху настроек, пока пользователь не нажмёт «Понятно».</p></div></div>
+   <div class="card"><label>Заголовок (необязательно)</label><input id="aTitle" placeholder="например: Версия 1.21 — вход и новая вкладка"><label style="margin-top:12px">Текст объявления</label><textarea id="aText" rows="3" style="font-family:var(--sans);font-size:15px"></textarea>
     <div class="grid"><div><label>Важность</label><select id="aLevel"><option value="info">обычное</option><option value="warn">важное</option><option value="bad">срочное</option></select></div>
      <div><label>Кому</label><select id="aTarget"><option value="all">всем</option></select></div></div>
     <div class="bar" style="margin-top:18px"><button class="pri" id="aAdd">Опубликовать</button></div></div>
@@ -278,14 +278,14 @@ async function loadAnn() {
     for (const u of users) $('aTarget').add(new Option('только: ' + (u.forum_name || u.id.slice(0, 8)), u.id));
   }
   const tgt = (t) => t === 'all' ? 'всем' : t.startsWith('plan:') ? 'тариф ' + (PLAN[t.slice(5)] || t.slice(5)) : 'только ' + esc((users.find((u) => u.id === t) || {}).forum_name || t.slice(0, 8));
-  $('aBody').innerHTML = list.length ? list.map((a) => `<tr><td style="width:100%"><span class="tag ${a.level === 'bad' ? 'bad' : a.level === 'warn' ? 'warn' : ''}">${{ info: 'обычное', warn: 'важное', bad: 'срочное' }[a.level]}</span> <span class="hint">${fmtDT(a.created_at)} · ${tgt(a.target)}${a.active ? '' : ' · скрыто'}</span><div style="margin-top:6px;white-space:pre-wrap;${a.active ? '' : 'opacity:.5'}">${esc(a.text)}</div></td>
+  $('aBody').innerHTML = list.length ? list.map((a) => `<tr><td style="width:100%"><span class="tag ${a.level === 'bad' ? 'bad' : a.level === 'warn' ? 'warn' : ''}">${{ info: 'обычное', warn: 'важное', bad: 'срочное' }[a.level]}</span> <span class="hint">${fmtDT(a.created_at)} · ${tgt(a.target)}${a.active ? '' : ' · скрыто'}</span>${a.title ? `<div style="margin-top:6px;font-weight:600">${esc(a.title)}</div>` : ''}<div style="margin-top:6px;white-space:pre-wrap;${a.active ? '' : 'opacity:.5'}">${esc(a.text)}</div></td>
     <td style="white-space:nowrap"><button class="sm" data-t="${a.id}">${a.active ? 'скрыть' : 'показать'}</button> <button class="sm danger" data-d="${a.id}">удалить</button></td></tr>`).join('') : '<tr><td class="empty">Объявлений пока нет.</td></tr>';
   $('aBody').querySelectorAll('[data-t]').forEach((b) => b.onclick = async () => { const a = list.find((x) => x.id == b.dataset.t); must(await sb.from('announcements').update({ active: !a.active }).eq('id', a.id)); loadAnn(); });
   $('aBody').querySelectorAll('[data-d]').forEach((b) => b.onclick = async () => { if (!confirm('Удалить объявление?')) return; must(await sb.from('announcements').delete().eq('id', b.dataset.d)); loadAnn(); });
 }
 $('aAdd').onclick = async () => {
   const text = $('aText').value.trim(); if (!text) { toast('Напишите текст'); return; }
-  must(await sb.from('announcements').insert({ text, level: $('aLevel').value, target: $('aTarget').value })); $('aText').value = ''; toast('Опубликовано'); loadAnn();
+  must(await sb.from('announcements').insert({ title: $('aTitle').value.trim() || null, text, level: $('aLevel').value, target: $('aTarget').value })); $('aText').value = ''; $('aTitle').value = ''; toast('Опубликовано'); loadAnn();
 };
 
 // ---------- доступ и подписка
