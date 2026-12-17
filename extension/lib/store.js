@@ -31,7 +31,8 @@ export const DEFAULT_CONFIG = {
     ourPauseMax: 180,
     prefetch: 2,             // сколько партнёров готовить заранее, пока идёт пауза
     adCacheHours: 24,        // сколько помнить код рекламы партнёра (0 - читать каждый раз)
-    maxExchangesPerDay: 0,   // сколько обменов (партнёров) делать в сутки
+    maxExchangesPerDay: 0,
+    exchangeRepeatDays: 1,   // через сколько дней снова рекламироваться у того же партнёра (задаёт админ)   // сколько обменов (партнёров) делать в сутки
     prLoginText: 'pr[\\s._-]*вход|пр[\\s._-]*вход|пиар[\\s._-]*вход|вход[\\s._-]*(для|как|под)?[\\s._-]*(pr|пр|пиар)|pr[\\s._-]*(login|sign)|пиар[\\s._-]*аккаунт',
     autoUpdate: true,
     autoRemoveBad: true,      // убирать из партнёров форумы, где нет PR-аккаунта, тема закрыта, форум закрыт/на профилактике         // сам ставить новые версии с GitHub (нужен помощник обновлений)
@@ -54,7 +55,7 @@ export const DEFAULT_CONFIG = {
 };
 
 // лимиты задаёт администратор в кабинете (общие + для установки); приходят с ext_ping
-const CLOUD_LIMIT_KEYS = ['maxPerDay', 'maxPerForum', 'maxPerThread', 'maxExchangesPerDay'];
+const CLOUD_LIMIT_KEYS = ['maxPerDay', 'maxPerThread', 'maxExchangesPerDay', 'exchangeRepeatDays'];
 export async function getConfig() {
   const { config, runtime } = await chrome.storage.local.get(['config', 'runtime']);
   const c = config || {};

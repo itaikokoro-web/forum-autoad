@@ -83,13 +83,12 @@ export function nextWait(cfg, hist, runtime, now, exclude = new Set()) {
 export function dueExchange(cfg, partner, hist, now, pending = 0, { ignoreDaily = false, ignorePauses = false } = {}) {
   const s = cfg.settings;
   const host = hostOf(partner.url);
-  const mine = hist.filter((e) => e.kind === 'exchange' && e.jobId === partner.id);
+  // история партнёра — по адресу форума, а не по ID записи: удаление и повторное добавление партнёра ничего не сбрасывает
+  const mine = hist.filter((e) => e.kind === 'exchange' && (e.jobId === partner.id || (host && e.host === host)));
   const lastOk = mine.reduce((m, e) => (e.status === 'ok' && e.ts > m ? e.ts : m), 0);
-  const days = Number(partner.repeatDays) || 0;
-  if (lastOk) {
-    if (days <= 0) return 'обмен уже сделан';
-    if (now - lastOk < days * 24 * H) return 'ещё не созрел';
-  }
+  // интервал повтора задаёт только админ в кабинете (0 = без интервала, действует только «раз в сутки на форум»)
+  const days = Math.max(0, Number(s.exchangeRepeatDays) || 0);
+  if (lastOk && days > 0 && now - lastOk < days * 24 * H) return 'ещё не созрел';
   const pauses = [['flood', s.floodPauseMin * 60000], ['error', s.failurePauseHours * H],
     ['captcha', s.failurePauseHours * H], ['login_failed', s.failurePauseHours * H], ['closed', s.closedPauseHours * H]];
   for (const [st, p] of pauses) {
