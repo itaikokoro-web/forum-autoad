@@ -1,5 +1,5 @@
 import { ENGINES, CAPTCHA_SEL, engineFor } from './engines.js';
-import { probeThread, fillForm, clickSubmit, analyzeResult, readFill, syncEditors, messageLength, formExtract } from './pageprobe.js';
+import { probeThread, fillForm, clickSubmit, analyzeResult, readFill, syncEditors, messageLength, formExtract, lastPageHref, findOwnPost } from './pageprobe.js';
 import { FetchPage, formBody } from './fetchpage.js';
 
 // Chrome иногда не даёт менять вкладки, пока вы перетаскиваете вкладку мышью: повторяем через полсекунды
@@ -209,7 +209,7 @@ export async function openReply(t, { base, eng, threadUrl, label, cfg, who, ensu
   const m = threadUrl.match(eng.tidRe);
   if (!m) return { status: 'error', error: `не смог вытащить id темы из ${threadUrl}` };
   const replyUrl = eng.replyUrl(base, m[1]);
-  if (cfg && cfg.settings.fastSend !== false) {   // сначала пробуем без вкладки; не вышло — как раньше, во вкладке
+  if (cfg && cfg.settings.fastSend !== false && !eng.noFast) {   // сначала пробуем без вкладки; не вышло — как раньше, во вкладке (phpBB, SMF, XenForo — только во вкладке)
     try {
       const fp = new FetchPage(cfg.settings.navTimeoutSec * 1000);
       await fp.request(replyUrl, { referer: threadUrl });
@@ -303,7 +303,7 @@ async function sendReplyTab(t, ready, opts0) {
   return sendReplyOnce(t, ready2, opts, 'type');
 }
 
-async function sendReplyOnce(t, ready, { eng, text, label, cfg, dry, log, reopen }, mode) {
+async function sendReplyOnce(t, ready, { eng, text, label, cfg, dry, log, reopen, threadUrl, needles }, mode) {
   if (reopen && Date.now() - ready.openedAt > 120000) { const r = await reopen(); if (r.status !== 'ready') return r; ready = r; }
   const f = await fillMessage(t, eng, text, mode);
   if (!f.found) return { status: 'error', error: 'форма ответа пропала со страницы' };
@@ -325,6 +325,13 @@ async function sendReplyOnce(t, ready, { eng, text, label, cfg, dry, log, reopen
   const res = await t.run(analyzeResult, { messageSel: eng.message, errorSel: eng.errorBox, captchaSel: CAPTCHA_SEL });
   const c = classify(res, eng);
   if (c.status === 'captcha' && cfg.settings.captchaMode === 'wait') return waitForHuman(t.id, res.url, cfg, eng, label, log);
+  // phpBB, SMF, XenForo: верим только тому, что видим в теме. Не нашли своё сообщение — «не подтверждено», повторно не отправляем
+  if (eng.verify && threadUrl && c.status !== 'captcha' && c.status !== 'flood' && !(c.status === 'ok' && eng.successUrl.test(res.url))) {
+    if (c.status === 'error' && res.error && res.hasMessage) { c.page = (res.error || '') + ' ' + (res.main || ''); return c; }   // форум показал ошибку и форму снова — не отправлено
+    const v = await verifyPosted(t, eng, threadUrl, text, needles).catch(() => ({ found: false }));
+    if (v.found) { if (log) await log(`    сообщение нашлось в теме: ${v.url}`); return { status: 'ok', postUrl: v.url, verified: true }; }
+    return { status: 'error', unverified: true, error: 'не удалось подтвердить публикацию: своего сообщения в теме не нашёл' + (res.error ? ` (форум написал: «${res.error.slice(0, 120)}»)` : '') + ' — проверьте тему вручную, повторно бот не отправляет' };
+  }
   if (c.status === 'error') c.page = (res.error || '') + ' ' + (res.main || '');
   return c;
 }
@@ -349,4 +356,19 @@ export async function executeJob(job, text, cfg, { dry = false, log }) {
   } finally {
     await t.close();
   }
+}
+
+// Проверка после отправки (phpBB, SMF, XenForo): открываем последнюю страницу темы и ищем своё сообщение
+// по уникальной части текста — ссылке на рекламу партнёра у нас или по началу текста без разметки
+export async function verifyPosted(t, eng, threadUrl, text, extra = []) {
+  const urls = [...String(text || '').matchAll(/\[url=([^\]\s]+)\]|(https?:\/\/[^\s\[\]"]+)/gi)].map((m) => m[1] || m[2]);
+  const plain = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(/\s+/g, ' ').trim();
+  const needles = [...(extra || []), ...urls.filter((u) => /pid=|[?&]p=|#p\d|msg|post/i.test(u)), plain.slice(0, 60)].filter(Boolean);
+  await sleep(1500);
+  await t.open(threadUrl);
+  const last = await t.run(lastPageHref, { pageSel: eng.pageLinks }).catch(() => threadUrl);
+  if (last && last !== threadUrl) await t.open(last);
+  let r = await t.run(findOwnPost, { postSel: eng.postSel || eng.firstPost, needles, authorSel: eng.author });
+  if (!r.found) { await sleep(2500); await t.open(last || threadUrl); r = await t.run(findOwnPost, { postSel: eng.postSel || eng.firstPost, needles, authorSel: eng.author }); }
+  return r;
 }

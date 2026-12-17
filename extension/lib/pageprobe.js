@@ -133,14 +133,19 @@ export function findCreds() {
 
 // Движок форума и особые состояния главной страницы
 export function detectEngine() {
-  const q = (sel) => document.querySelectorAll(sel).length;
+  // считаем только ссылки на этот же сайт: в рекламных блоках полно ссылок на чужие форумы на других движках
+  const q = (sel) => [...document.querySelectorAll(sel)].filter((el) => !el.href || el.host === location.host).length;
   const punbb = q('a[href*="viewtopic.php?id="], a[href*="viewforum.php?id="], #pun, #pun-index, #pun-main');
   const mybb = q('a[href*="showthread.php"], a[href*="forumdisplay.php"], a[href*="member.php?action="], a[href*="newreply.php"]');
+  const html = (document.documentElement.outerHTML || '').slice(0, 400000).toLowerCase();
+  const phpbb = q('a[href*="viewtopic.php?t="], a[href*="viewtopic.php?f="], a[href*="viewtopic.php?p="], a[href*="viewforum.php?f="], a[href*="ucp.php"], a[href*="memberlist.php"]') + (/phpbb/.test(html) ? 3 : 0);
+  const smf = q('a[href*="index.php?board="], a[href*="index.php?topic="], a[href*="index.php?action=profile"], a[href*="action=login"]') + (/smf_scripturl|simple machines|smf_default_theme_url/.test(html) ? 3 : 0);
+  const xf = q('[data-xf-init], input[name=_xfToken], html[data-app=public]') + (/\bxf\.|xenforo/.test(html) ? 3 : 0);
   const gen = ((document.querySelector('meta[name=generator]') || {}).content || '').slice(0, 40);
   const main = (document.querySelector('#pun-main') || document.body || {}).innerText || '';
   const txt = document.body ? document.body.innerText : '';
   return {
-    punbb, mybb, gen,
+    punbb, mybb, gen, phpbb, smf, xf,
     empty: /форум\s+пуст|не\s+имеете\s+прав\s+для\s+просмотра\s+этих\s+форумов/i.test(main),
     frozen: /(пиар|реклам\S*)[^.\n]{0,60}(приостановлен|не\s+принима\S*|временно\s+закрыт)|в\s+состоянии\s+заморозки|форум\s+заморож\S*|на\s+заморозке/i.test(txt),
     maint: /профилактик|технически[ех]\s+работ|форум\s+(временно\s+)?(закрыт|недоступен|отключ)|maintenance|board\s+is\s+(closed|unavailable)/i.test(main),
@@ -181,6 +186,8 @@ export function probeSession(a) {
       // 2) «Вы вошли как …» в блоке пользователя
       const st = document.querySelector('#pun-status, #brdwelcome, .welcome, #panel .welcome');
       if (st) { const e = st.querySelector("strong a, a[href*='profile.php'], a[href*='action=profile'], strong"); if (e && !/^(профиль|profile|гость|guest)$/i.test((e.textContent || '').trim())) return (e.textContent || '').trim(); }
+      // 2б) phpBB, SMF, XenForo: ник в шапке («Привет, Ник», «Выход [ Ник ]»)
+      if (a.nickSel) { const e = document.querySelector(a.nickSel); const tx = e ? (e.innerText || e.textContent || '').replace(/^(привет|hello|hi)[,!\s]+/i, '').replace(/[!.]+$/, '').trim() : ''; if (tx && tx.length <= 40) return tx; }
       // 3) первая ссылка на профиль в шапке, кроме пункта меню «Профиль»
       for (const b of boxes) for (const l of b.querySelectorAll("a[href*='profile.php'], a[href*='action=profile']")) {
         const tx = (l.textContent || '').trim(); if (tx && !/^(мой\s+)?(профиль|profile)$/i.test(tx)) return tx;
@@ -191,9 +198,9 @@ export function probeSession(a) {
     nickFound: [a.nick, a.nick2].filter(Boolean).some((nk) => {
       const n = String(nk).trim().toLowerCase(); if (!n) return false;
       const esc = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const stat = [...document.querySelectorAll('#pun-status, #brdwelcome, .welcome')].map((b) => b.innerText || '').join('\n').toLowerCase();
+      const stat = [...document.querySelectorAll('#pun-status, #brdwelcome, .welcome' + (a.nickSel ? ', ' + a.nickSel : ''))].map((b) => b.innerText || b.textContent || '').join('\n').toLowerCase();
       const inBox = !!stat && new RegExp('(^|[^0-9a-zа-яё_])' + esc + '([^0-9a-zа-яё_]|$)', 'i').test(stat);
-      return inBox || [...document.querySelectorAll("a[href*='profile.php'], a[href*='action=profile'], a[href*='usercp'], a[href*='user']")]
+      return inBox || [...document.querySelectorAll("a[href*='profile.php'], a[href*='action=profile'], a[href*='usercp'], a[href*='user'], a[href*='viewprofile'], a[href*='/members/']")]
         .some((l) => (l.textContent || '').trim().toLowerCase() === n);
     }),
     title: document.title,
@@ -291,8 +298,8 @@ export function readLoginResult() {
 export function collectLinks(a) {
   const re = new RegExp(a.hrefRe);
   const rowNames = (el) => {
-    const tr = el.closest('tr, .forum, li.forum');
-    const f = tr && tr.querySelector("a[href*='viewforum.php'], a[href*='forumdisplay.php'], a[href*='forum-']");
+    const tr = el.closest('tr, .forum, li.forum, li.row, .node, .structItem');
+    const f = tr && tr.querySelector("a[href*='viewforum.php'], a[href*='forumdisplay.php'], a[href*='forum-'], a[href*='?board='], a[href*='/forums/']");
     if (!f || f === el) return '';
     const names = [...tr.querySelectorAll('a[href]')].filter((x) => x.href === f.href).map((x) => (x.textContent || '').trim().replace(/\s+/g, ' ')).filter(Boolean);
     return [...new Set(names)].join(' | ');
@@ -308,17 +315,17 @@ export function collectLinks(a) {
     // одна и та же ссылка дважды: «Obiter Dictum» и подпись «обмен рекламными листовками» — запоминаем оба названия
     if (seen.has(el.href)) { const o = out.find((x) => x.href === el.href); if (o && o.text !== text && !(o.alt || '').includes(text)) o.alt = ((o.alt ? o.alt + ' | ' : '') + text).slice(0, 200); continue; }
     seen.add(el.href);
-    const row = el.closest('.tclcon, tr, li, .topic, .forum');
+    const row = el.closest('.tclcon, tr, li, .topic, .forum, dl.row-item, .structItem, div.windowbg');
     const cell = el.closest('.tclcon, .forum-desc, .forumdesc, td, li');
     const ctx = cell ? (cell.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 220) : '';
     // короткие пометки в строке раздела: «# реклама», «[пиар]» (часто вне блока описания)
-    const tr0 = el.closest('tr, .forum, li.forum');
+    const tr0 = el.closest('tr, .forum, li.forum, li.row, .node, .structItem');
     const tags = tr0 ? [...tr0.querySelectorAll('b, strong, em, i, small, sup, span, .forum-tag, .tag')]
       .filter((t) => !t.closest('a') && !t.matches('.acchide, .byuser, .datetime, .lastpost') && !t.closest('[class*=lastpost], .tcr, .tc2, .tc3'))
       .map((t) => (t.textContent || '').replace(/\s+/g, ' ').trim()).filter((x) => x.length >= 2 && x.length <= 30).join(' | ').slice(0, 160) : '';
     out.push({ href: el.href, text, ctx, tags,
-      last: !!el.closest("[class*=lastpost], [class*=last-post], .tcr, .news-item, [class*=news]"),
-      closed: !!(row && (row.matches('.iclosed, [class*=closed]') || row.querySelector('.closedatafield, [class*=closed], .iclosed'))),
+      last: !!el.closest("[class*=lastpost], [class*=last-post], [class*=lastPost], .tcr, .news-item, [class*=news], .node-extra"),
+      closed: !!(row && (row.matches('.iclosed, [class*=closed], [class*=locked]') || row.querySelector('.closedatafield, [class*=closed], .iclosed, [class*=locked], .structItem-status--locked'))),
       // название раздела в той же строке главной: ссылка «последнее сообщение» в строке раздела «Реклама»
       // название раздела в строке (со всеми подписями той же ссылки: «Obiter Dictum | обмен рекламными листовками»)
       rowName: rowNames(el).slice(0, 160),
@@ -451,8 +458,8 @@ export function formExtract(a) {
 
 // Раздел, в котором лежит открытая тема: последняя ссылка на раздел в «хлебных крошках» («Форум » Реклама » …»).
 export function topicSectionOnPage() {
-  const links = [...document.querySelectorAll('#pun-crumbs1 a, #pun-crumbs2 a, .crumbs a, .navigation a, .breadcrumb a, .linkst a')]
-    .filter((a) => /viewforum\.php|forumdisplay\.php|\/forum-\d+|\/f\d+-/.test(a.getAttribute('href') || ''));
+  const links = [...document.querySelectorAll('#pun-crumbs1 a, #pun-crumbs2 a, .crumbs a, .navigation a, .breadcrumb a, .linkst a, #nav-breadcrumbs a, .navigate_section a, .linktree a, .p-breadcrumbs a')]
+    .filter((a) => /viewforum\.php|forumdisplay\.php|\/forum-\d+|\/f\d+-|[?;&]board=|\/forums\/[^/]*\d/.test(a.getAttribute('href') || ''));
   const a = links.pop();
   return a ? (a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
 }
@@ -463,14 +470,14 @@ export function codeTopicLinks(a) {
   const post = document.querySelector(a.firstPostSel);
   if (!post) return [];
   const here = new URL(a.pageUrl || location.href);
-  const curId = here.searchParams.get('id') || here.searchParams.get('tid') || '';
+  const curId = here.searchParams.get('id') || here.searchParams.get('tid') || here.searchParams.get('t') || '';
   const out = [];
   for (const el of post.querySelectorAll('a[href]')) {
     if (el.closest('.sig, .post-sig')) continue;
     let u; try { u = new URL(el.getAttribute('href'), here.href); } catch { continue; }
     if (u.host.replace(/^www\./, '') !== here.host.replace(/^www\./, '')) continue;
-    if (!/viewtopic\.php\?(.*&)?(id|pid)=\d+|showthread\.php|\/topic-\d+|\/t\d+-/.test(u.href)) continue;
-    const id = u.searchParams.get('id') || u.searchParams.get('tid') || '';
+    if (!/viewtopic\.php\?(.*&)?(id|pid|t|p)=\d+|showthread\.php|\/topic-\d+|\/t\d+-|[?;&]topic=\d+|\/threads\//.test(u.href)) continue;
+    const id = u.searchParams.get('id') || u.searchParams.get('tid') || u.searchParams.get('t') || '';
     if (id && id === curId) continue;
     const tx = ((el.textContent || '') + ' ' + (el.title || '')).replace(/\s+/g, ' ').trim();
     if (!/код|реклам|листовк|баннер|пиар/i.test(tx) || /баннерообмен|правил|партн/i.test(tx)) continue;
@@ -484,12 +491,13 @@ export function codeTopicLinks(a) {
 export function topicTitleOnPage(arg) {
   const q = (sel) => { const e = document.querySelector(sel); return e ? (e.textContent || '').replace(/\s+/g, ' ').trim() : ''; };
   // на странице ответа (post.php, newreply.php) в заголовке стоит название раздела, а не темы: берём тему из «хлебных крошек»
-  if (/\/(post|newreply|posting)\.php/i.test(location.pathname)) {
-    const t = [...document.querySelectorAll('#pun-crumbs1 a, #pun-crumbs2 a, .crumbs a, .navigation a, .breadcrumb a, .linkst a')].filter((x) => /viewtopic\.php|showthread\.php/.test(x.getAttribute('href') || '')).pop();
+  if (/\/(post|newreply|posting)\.php/i.test(location.pathname) || /action=post/.test(location.search) || /\/threads\/[^/]+\/reply/.test(location.pathname)) {
+    const t = [...document.querySelectorAll('#pun-crumbs1 a, #pun-crumbs2 a, .crumbs a, .navigation a, .breadcrumb a, .linkst a, #nav-breadcrumbs a, .navigate_section a, .linktree a, .p-breadcrumbs a')].filter((x) => /viewtopic\.php|showthread\.php|[?;&]topic=|\/threads\//.test(x.getAttribute('href') || '')).pop();
     return t ? (t.textContent || '').replace(/\s+/g, ' ').trim() : '';
   }
   // rusff/mybb.ru: #pun-main h1 — название темы (#pun-title h1 — это название форума, его не берём)
-  const h = q('#pun-main h1 span') || q('#pun-main h1') || q('.navigation .active') || q('#topic-title') || q('h1.topic-title');
+  const h = q('#pun-main h1 span') || q('#pun-main h1') || q('.navigation .active') || q('#topic-title') || q('h1.topic-title')
+    || q('h2.topic-title') || q('h2.display_title') || q('#top_subject') || q('h1.p-title-value');
   if (h) return h;
   // запасной вариант: заголовок вкладки без названия самого форума
   const sites = [q('#pun-title h1'), (document.querySelector('meta[property="og:site_name"]') || {}).content, (arg && arg.site) || ''].filter(Boolean);
@@ -500,4 +508,28 @@ export function topicTitleOnPage(arg) {
   if (t === orig) return '';   // название форума в заголовке не нашлось — не гадаем
   t = t.replace(/^[\s\-–—|»«:]+|[\s\-–—|»«:]+$/g, '').trim();
   return t;
+}
+
+// Ссылка на последнюю страницу темы (по номерам страниц), чтобы проверить, появилось ли наше сообщение
+export function lastPageHref(a) {
+  const ls = [...document.querySelectorAll(a.pageSel || '.pagination a, .pagelink a, .pagelinks a, .pageNav a')]
+    .map((x) => ({ n: parseInt((x.textContent || '').trim(), 10), href: x.href })).filter((x) => x.n > 0 && x.href);
+  if (!ls.length) return location.href;
+  return ls.sort((x, y) => y.n - x.n)[0].href;
+}
+
+// Наше сообщение на странице: ищем с конца сообщение, где есть уникальная часть текста (ссылка на рекламу партнёра у нас)
+export function findOwnPost(a) {
+  const posts = [...document.querySelectorAll(a.postSel)];
+  const norm = (s) => String(s || '').replace(/\s+/g, ' ').toLowerCase();
+  const needles = (a.needles || []).map(norm).filter((x) => x.length >= 8);
+  for (let i = posts.length - 1; i >= 0; i--) {
+    const p = posts[i];
+    const txt = norm(p.innerText) + ' ' + [...p.querySelectorAll('a[href]')].map((x) => norm(x.href)).join(' ');
+    if (!needles.some((n) => txt.includes(n))) continue;
+    const id = p.id || (p.querySelector('[id^=p], [id^=msg], [id^=post]') || {}).id || '';
+    const perma = p.querySelector('a[href*="#p"], a[href*="?p="], a[href*="msg="], a[href*="/posts/"], a[href*="post-"], a.permalink');
+    return { found: true, url: perma ? perma.href : (id ? location.href.split('#')[0] + '#' + id : location.href), author: ((p.querySelector(a.authorSel || '.username') || {}).textContent || '').trim() };
+  }
+  return { found: false, posts: posts.length };
 }

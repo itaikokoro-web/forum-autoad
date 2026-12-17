@@ -1,6 +1,6 @@
 // Взаимопиар: PR-аккаунт входит на форум партнёра, копирует его рекламу, размещает у нас,
 // затем размещает нашу рекламу у партнёра со ссылкой на то, где стоит его реклама.
-import { ENGINES, CAPTCHA_SEL } from './engines.js';
+import { ENGINES, CAPTCHA_SEL, forumBase, topicKey } from './engines.js';
 import { DEFAULT_CONFIG } from './store.js';
 import { topicTitleOnPage, topicSectionOnPage, codeTopicLinks, captureCopyButtons, topicIdOnPage, detectEngine, findCreds, findPrButton, clickPrButton, probeSession, fillLogin, submitLogin, readLoginResult, collectLinks, readCodeBlocks } from './pageprobe.js';
 import { FetchPage } from './fetchpage.js';
@@ -110,7 +110,7 @@ async function forceLogout(t, base, probeArgs, s, log, why) {
 export async function sessionCheck(who, eng, cfg) {
   const base = who.url.replace(/\/+$/, ''); const host = new URL(base).host;
   const learned = ((await getRuntime()).prNicks || {})[host] || '';
-  const probeArgs = { captchaSel: CAPTCHA_SEL, loginProbe: eng.loginProbe, loginForm: eng.loginForm, userBox: eng.userBox, nick: who.nick, nick2: learned };
+  const probeArgs = { captchaSel: CAPTCHA_SEL, loginProbe: eng.loginProbe, loginForm: eng.loginForm, userBox: eng.userBox, nickSel: eng.nickSel || '', nick: who.nick, nick2: learned };
   const verify = cfg.settings.verifyNick !== false && !!who.nick;
   return { probeSession, probeArgs, good: makeGood(who, learned, verify) };
 }
@@ -128,7 +128,7 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
     who = { ...who, nick: '', password: '' };
   }
   const learned = ((await getRuntime()).prNicks || {})[host] || '';   // ник, под которым форум входит по кнопке PR-входа
-  const probeArgs = { captchaSel: CAPTCHA_SEL, loginProbe: eng.loginProbe, loginForm: eng.loginForm, userBox: eng.userBox, nick: who.nick, nick2: learned };
+  const probeArgs = { captchaSel: CAPTCHA_SEL, loginProbe: eng.loginProbe, loginForm: eng.loginForm, userBox: eng.userBox, nickSel: eng.nickSel || '', nick: who.nick, nick2: learned };
   const verify = cfg.settings.verifyNick !== false && !!who.nick;
   let good = makeGood(who, learned, verify);
   await t.open(base + '/');
@@ -217,7 +217,12 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
     if (!(await waitCaptcha(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: `капча после входа на «${who.name}»: проверку не прошли` };
     await t.open(base + '/'); s = await t.run(probeSession, probeArgs);
   }
-  if (good(s) || (who._published && s.loggedIn && !s.selfNick)) { await log(`«${who.name}»: вошёл как ${s.selfNick || who.nick}.`); return null; }
+  if (good(s) || (who._published && s.loggedIn && !s.selfNick)) {
+    await log(`«${who.name}»: вошёл как ${s.selfNick || who.nick}.`);
+    // вошли опубликованным PR-логином: запоминаем ник, чтобы в следующий раз не выходить и не входить заново
+    if (who._published && (s.selfNick || who.nick)) { const rt = await getRuntime(); await patchRuntime({ prNicks: { ...(rt.prNicks || {}), [host]: s.selfNick || who.nick } }); }
+    return null;
+  }
   if (who._published) {
     const all = (await getRuntime()).prCreds || {}; delete all[host]; await patchRuntime({ prCreds: { ...all, [host]: { none: true, ts: Date.now() } } });
     return { status: 'login_failed', noPr: true, error: `на «${who.name}» нет рабочего PR-входа: кнопки нет, а опубликованные логин «${who.nick}» и пароль не подошли — форум пропускается` };
@@ -243,6 +248,7 @@ async function findPublishedCreds(t, base, eng, pages) {
 }
 
 const topicBase = (href, eng) => {
+  if (eng && eng !== ENGINES.rusff && eng !== ENGINES.mybb) return topicKey(href, eng);
   const m = href.match(/^(https?:\/\/[^/]+\/)viewtopic\.php\?id=(\d+)/);
   return m ? `${m[1]}viewtopic.php?id=${m[2]}` : href;
 };
@@ -265,6 +271,17 @@ async function discover(t, partner, eng, log) {
   const hrefRe = `${eng.forumLinkRe.source}|${eng.topicLinkRe.source}|viewtopic\\.php\\?pid=\\d+`;   // ещё ссылки на сообщение (…?pid=N)
   let links = await t.run(collectLinks, { hrefRe });
   if (!links.some((l) => score(l.text) > 0)) { await sleep(1500); links = await t.run(collectLinks, { hrefRe }); }
+  // на главной сайта нет ссылок на разделы: форум лежит в подпапке (magismo.org/forum) или за порталом (home.php)
+  let fbase = base;
+  if (!links.some((l) => eng.forumLinkRe.test(l.href)) && eng.indexPaths) {
+    for (const ip of eng.indexPaths) {
+      try {
+        await t.open(base + ip);
+        const l2 = await t.run(collectLinks, { hrefRe });
+        if (l2.some((l) => eng.forumLinkRe.test(l.href))) { links = l2; fbase = forumBase(l2.find((l) => eng.forumLinkRe.test(l.href)).href, base); await log(`    форум лежит по адресу ${fbase}`); break; }
+      } catch {}
+    }
+  }
   const seen = new Set(); const topics = []; const forums = [];
   for (const l of links) {
     if (l.page && !l.last) continue;
@@ -291,9 +308,10 @@ async function discover(t, partner, eng, log) {
   }
   // «Активные темы» форума: рекламная тема почти всегда там (у Мийрона «Общая рекламная тема #173», даже если в карточке старая)
   const recent = [];
-  if (/viewtopic\\\.php/.test(eng.topicLinkRe.source)) {
+  const recentPath = eng.recentPath || (eng === ENGINES.rusff ? '/search.php?action=show_recent' : '');
+  if (recentPath) {
     try {
-      await t.open(base + '/search.php?action=show_recent');
+      await t.open(fbase + recentPath);
       const rl = await t.run(collectLinks, { hrefRe: eng.topicLinkRe.source, within: '.tclcon, .tcl, #pun-searchtopics, .forum, table' });
       for (const l of rl) {
         if (l.page || l.last) continue;
@@ -437,13 +455,18 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
       const host = new URL(parBase).host;
       let eng = ((await getRuntime()).engines || {})[host];
       if (!eng) {
-        await tp.open(parBase + '/');
-        let d = {}; try { d = await tp.run(detectEngine, {}); } catch {}
-        eng = d.punbb ? 'rusff' : d.mybb ? 'mybb' : '';
-        if (!eng) return { status: 'error', unsupported: true, error: `форум «${partner.name}» работает не на rusff/mybb${d.gen ? ' (' + d.gen + ')' : ''}: такой движок бот не поддерживает — форум пропускается`, extra };
+        // rusff/mybb.ru и MyBB — как раньше; phpBB, SMF, XenForo — по большинству признаков на странице.
+        // На главной сайта движка может не быть (портал, форум в подпапке): смотрим ещё /forum/, /forums/, /index.php
+        const pick = (d) => { const other = [['phpbb', d.phpbb || 0], ['smf', d.smf || 0], ['xenforo', d.xf || 0]].sort((x, y) => y[1] - x[1])[0]; return d.punbb ? 'rusff' : d.mybb ? 'mybb' : (other[1] >= 2 ? other[0] : ''); };
+        let d = {};
+        for (const path of ['/', '/forum/', '/forums/', '/index.php']) {
+          try { await tp.open(parBase + path); d = await tp.run(detectEngine, {}); } catch { d = {}; }
+          eng = pick(d); if (eng) break;
+        }
+        if (!eng) return { status: 'error', unsupported: true, error: `форум «${partner.name}» работает не на rusff/mybb, phpBB, SMF или XenForo${d.gen ? ' (' + d.gen + ')' : ''}: такой движок бот не поддерживает — форум пропускается`, extra };
         await patchRuntime({ engines: { ...((await getRuntime()).engines || {}), [host]: eng } });
       }
-      if (ENGINES[eng] !== ePar) { await log(`    движок форума: ${eng === 'mybb' ? 'MyBB' : 'rusff/mybb.ru'}`); ePar = ENGINES[eng]; partner.engine = eng; }
+      if (ENGINES[eng] !== ePar) { await log(`    движок форума: ${(ENGINES[eng] && ENGINES[eng].label) || eng}`); ePar = ENGINES[eng]; partner.engine = eng; }
     }
     const retryable = (r) => r.status === 'closed' || r.limitFull || /партнёрская, а не рекламная|партнёрский раздел|нет прав писать|баннерообмен|нет блока «код|не нашёл сообщений|нет поля сообщения|не найдена страница/i.test(r.error || '');
     let carried = null;   // код, скопированный из темы, в которую нельзя писать («Код нашей рекламы», закрыта)
@@ -462,7 +485,7 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
         } else {
           let r = await readPartnerAd(tp, partner, ePar, threadUrl, cfg);
           if (r.error && !r.partnerTopic) {   // возможно, раздел виден только после входа
-            const la = await ensureLogin(tp, partner, ePar, cfg, log, { pages: [threadUrl] });
+            const la = await ensureLogin(tp, { ...partner, url: forumBase(threadUrl, parBase) || parBase }, ePar, cfg, log, { pages: [threadUrl] });
             if (la) return { ...la, extra };
             r = await readPartnerAd(tp, partner, ePar, threadUrl, cfg);
           }
@@ -484,9 +507,10 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
       // заранее открываем форму ответа у партнёра: проверяем вход и права ДО того, как что-то публиковать у себя
       extra.stage = 'partner_login';
       await log(`2/5 «${partner.name}»: проверяю вход ${partner.nick || 'PR-аккаунта'} и форму ответа…`);
-      const sp = await sessionCheck(partner, ePar, cfg);
-      const openPar = () => openReply(tp, { base: parBase, eng: ePar, threadUrl, label: partner.name, cfg, who: partner,
-        ensure: () => ensureLogin(tp, partner, ePar, cfg, log, { pages: [threadUrl] }), ...sp });
+      const who = { ...partner, url: forumBase(threadUrl, parBase) || parBase };   // форум бывает в подпапке: magismo.org/forum
+      const sp = await sessionCheck(who, ePar, cfg);
+      const openPar = () => openReply(tp, { base: who.url, eng: ePar, threadUrl, label: partner.name, cfg, who,
+        ensure: () => ensureLogin(tp, who, ePar, cfg, log, { pages: [threadUrl] }), ...sp });
       const readyPar = await openPar();
       if (readyPar.status === 'ready') {   // последняя проверка перед публикацией: тема не партнёрская
         const tt = extra.partnerTitle || await tp.run(topicTitleOnPage, { site: partner.name }).catch(() => '');
@@ -536,7 +560,7 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
         parentTried = true;
         try {
           await tp.open(fullUrl);
-          const fl = await tp.run(collectLinks, { hrefRe: ePar.forumLinkRe.source, within: '#pun-crumbs1, #pun-crumbs2, .crumbs, .navigation, .linkst, .breadcrumb' });
+          const fl = await tp.run(collectLinks, { hrefRe: ePar.forumLinkRe.source, within: '#pun-crumbs1, #pun-crumbs2, .crumbs, .navigation, .linkst, .breadcrumb, #nav-breadcrumbs, .navigate_section, .linktree, .p-breadcrumbs' });
           const sec = fl.filter((l) => ePar.forumLinkRe.test(l.href)).pop();
           if (sec) {
             await tp.open(sec.href);
@@ -638,7 +662,7 @@ export async function publishExchange(prep, partner0, cfg, { dry = false, log, h
     extra.stage = 'partner_post';
     await log(`5/5 Размещаю нашу рекламу на «${partner.name}»…`);
     if (!dry) await hooks.before(parHost);
-    const r2 = await sendReply(tp, readyPar, { eng: ePar, text: message, label: partner.name, cfg, dry, log, reopen: openPar });
+    const r2 = await sendReply(tp, readyPar, { eng: ePar, text: message, label: partner.name, cfg, dry, log, reopen: openPar, threadUrl: prep.threadUrl, needles: ourPostUrl ? [ourPostUrl] : [] });
     const secs = Math.round((Date.now() - prep.started) / 1000);
     extra.seconds = secs; extra.pageLoads = tp.loads + to.loads;
     if (dry) return { status: r2.status === 'dry_run' ? 'dry_run' : r2.status, error: r2.error, extra };
