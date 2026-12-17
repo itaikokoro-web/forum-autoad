@@ -289,7 +289,7 @@ async function runExchange(partner, { dry = false, prepP = null, ourTab = null }
   if (Object.keys(patch).length) await patchRuntime(patch);
   await addHistory({
     ts: Date.now(), kind: 'exchange', jobId: partner.id, forum: partner.name, host, thread: ex.partnerThread || partner.adThread || '', threadTitle: ex.partnerTitle || '',
-    status: res.status, postUrl: res.postUrl || null, ourPostUrl: ex.ourPostUrl || null, error: res.error || null, stage: ex.stage || null, ms: workMs,
+    status: res.status, postUrl: res.postUrl || null, ourPostUrl: ex.ourPostUrl || null, ourHost: hostOf(cfg.exchange.our.url || ''), error: res.error || null, stage: ex.stage || null, ms: workMs,
   });
   await benchTick(res, workMs, dry);
   const tag = { ok: '[OK ]', dry_run: '[DRY]' }[res.status] || '[!!!]';

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ворон — взаимный PR для форумов",
-  "version": "1.22.14",
+  "version": "1.23.0",
   "description": "Взаимный PR для ролевых форумов (rusff, mybb.ru, MyBB): размещает рекламу партнёров у вас и вашу у них, прямо из вашего Chrome.",
   "permissions": [
     "storage",
@@ -12,7 +12,8 @@
     "declarativeNetRequest",
     "webNavigation",
     "cookies",
-    "nativeMessaging"
+    "nativeMessaging",
+    "offscreen"
   ],
   "host_permissions": [
     "http://*/*",

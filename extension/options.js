@@ -292,7 +292,7 @@ function renderSettings() {
   for (const k of NUM) $(k).value = s[k];
   for (const k of NUM0) $(k).value = s[k] ?? 0;
   $('timezone').value = s.timezone; $('captchaMode').value = s.captchaMode;
-  $('notify').checked = s.notify; $('verifyNick').checked = s.verifyNick !== false; $('lightMode').checked = s.lightMode !== false; $('autoRemoveBad').checked = s.autoRemoveBad !== false;
+  $('notify').checked = s.notify; $('verifyNick').checked = s.verifyNick !== false; $('lightMode').checked = s.lightMode !== false; $('fastSend').checked = s.fastSend !== false; $('autoRemoveBad').checked = s.autoRemoveBad !== false;
   $('prLoginText').value = s.prLoginText || '';
   renderPaused();
 }
@@ -313,11 +313,11 @@ function readSettings() {
   if (s.ourPauseMin > s.ourPauseMax) [s.ourPauseMin, s.ourPauseMax] = [s.ourPauseMax, s.ourPauseMin];
   const tz = $('timezone').value.trim();
   try { new Intl.DateTimeFormat('ru', { timeZone: tz }); s.timezone = tz; } catch { alert('Часовой пояс пишется как Europe/Moscow, Europe/Chisinau и т.п.'); $('timezone').value = s.timezone; }
-  s.captchaMode = $('captchaMode').value; s.notify = $('notify').checked; s.verifyNick = $('verifyNick').checked; s.autoRemoveBad = $('autoRemoveBad').checked; s.lightMode = $('lightMode').checked;
+  s.captchaMode = $('captchaMode').value; s.notify = $('notify').checked; s.verifyNick = $('verifyNick').checked; s.autoRemoveBad = $('autoRemoveBad').checked; s.lightMode = $('lightMode').checked; s.fastSend = $('fastSend').checked;
   { const v = $('prLoginText').value.trim(); try { new RegExp(v); s.prLoginText = v; } catch { alert('Название кнопки PR-входа: некорректное выражение'); } }
   save();
 }
-['h0', 'h1', ...NUM, ...NUM0, 'timezone', 'captchaMode', 'notify', 'verifyNick', 'lightMode', 'autoRemoveBad', 'prLoginText'].forEach((id) => $(id).addEventListener('change', readSettings));
+['h0', 'h1', ...NUM, ...NUM0, 'timezone', 'captchaMode', 'notify', 'verifyNick', 'lightMode', 'fastSend', 'autoRemoveBad', 'prLoginText'].forEach((id) => $(id).addEventListener('change', readSettings));
 $('export').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' }));
