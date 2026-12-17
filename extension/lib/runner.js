@@ -72,8 +72,19 @@ export async function goto(tabId, url, timeoutMs) {
   await nav.promise;
 }
 
-export async function inPage(tabId, func, arg) {
-  const [r] = await chrome.scripting.executeScript({ target: { tabId }, func, args: [arg] });
+// Скрипт на странице. Если страница не отвечает (всплывающее окно форума alert/confirm, зависший скрипт),
+// executeScript ждал бы вечно — поэтому ограничиваем время и всё это время держим service worker живым.
+export const PAGE_TIMEOUT_MS = 40000;
+export async function inPage(tabId, func, arg, timeoutMs = PAGE_TIMEOUT_MS) {
+  let done = false;
+  const job = chrome.scripting.executeScript({ target: { tabId }, func, args: [arg] }).finally(() => { done = true; });
+  const end = Date.now() + timeoutMs;
+  while (!done && Date.now() < end) {
+    await Promise.race([job.catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
+    if (!done) await chrome.runtime.getPlatformInfo();
+  }
+  if (!done) throw new Error(`страница не отвечает больше ${Math.round(timeoutMs / 1000)} с (вероятно, форум показал всплывающее окно или завис скрипт) — вкладку закрыла, иду дальше`);
+  const [r] = await job;
   return r?.result;
 }
 
@@ -179,6 +190,7 @@ export class Tabber {
     try { return await inPage(this.id, func, arg); }
     catch (e) {
       const m = String(e?.message || e);
+      if (/страница не отвечает/.test(m)) { try { await this._drop(); await this._new(); } catch {} throw e; }   // зависшую вкладку меняем на свежую
       if (/showing error page/i.test(m)) throw new Error(`сайт не открывается: Chrome показал страницу ошибки (${this.lastUrl || ''}); форум недоступен, адрес неверный или проблема с сертификатом. Если форум открывается только с VPN, включите VPN`);
       if (/No tab with id/i.test(m) && this.lastUrl && !this._rev) {   // вкладку закрыли (вы или Chrome): открываем заново и повторяем
         this._rev = true;
