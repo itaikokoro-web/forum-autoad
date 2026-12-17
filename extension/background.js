@@ -49,6 +49,14 @@ async function resetMemory1195() {
 }
 
 // запуск при каждом старте сервис-воркера (onInstalled/onStartup срабатывают не всегда, напр. после перезагрузки расширения)
+// Если Chrome остановил фоновый скрипт посреди прогона, прогон остался «идёт» навсегда: при новом старте закрываем его.
+(async () => {
+  const r = await getRuntime();
+  if (r.run && r.run.active) {
+    await patchRuntime({ run: { ...r.run, active: false, current: '', endedAt: Date.now() }, busyUntil: 0 });
+    await addLog('Прошлый прогон оборвался (Chrome остановил фоновую работу расширения). Отметила его завершённым — можно запускать снова.', 'warn');
+  }
+})().catch(() => {});
 resetMemory1195().catch((e) => console.warn('migr1195', e));
 migrateCopiedCreds().catch(() => {});
 
