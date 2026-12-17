@@ -63,7 +63,7 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
   <div class="brand"><b>Автореклама</b><small>кабинет разработчика</small></div>
   <nav id="nav">
    <button data-t="users" class="on">Пользователи</button><button data-t="accounts">Аккаунты</button><button data-t="fb">Обратная связь <em id="aFbBadge" class="nb" style="font-style:normal"></em></button><button data-t="stats">Статистика</button>
-   <button data-t="cat">Каталог</button><button data-t="ann">Объявления</button><button data-t="set">Доступ и подписка</button>
+   <button data-t="cat">Каталог</button><button data-t="ann">Объявления</button><button data-t="ban">Баннеры</button><button data-t="set">Доступ и подписка</button>
   </nav>
   <div class="side-foot"><div id="who"></div><button class="sm" id="logout" style="margin-top:10px">Выйти</button></div>
  </aside>
@@ -129,6 +129,17 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
      <div><label>Кому</label><select id="aTarget"><option value="all">всем</option></select></div></div>
     <div class="bar" style="margin-top:18px"><button class="pri" id="aAdd">Опубликовать</button></div></div>
    <div class="card" style="padding:0"><table><tbody id="aBody"></tbody></table></div>
+  </section>
+
+  <section id="s-ban">
+   <div class="page-h"><div><h2>Баннеры</h2><p>Показываются внизу страницы расширения у всех пользователей, до 6 штук в случайном порядке. Расширение получит изменения при следующей связи с кабинетом.</p></div></div>
+   <div class="card"><div class="grid">
+     <div><label>Картинка (адрес https://…, png/jpg/gif)</label><input id="bImg" placeholder="https://…/banner.png"></div>
+     <div><label>Куда ведёт (адрес https://…)</label><input id="bUrl" placeholder="https://…"></div>
+     <div style="grid-column:1/-1"><label>Подпись (видна при наведении; без картинки — показывается текстом)</label><input id="bTitle"></div></div>
+    <div id="bPrev" style="margin-top:12px"></div>
+    <div class="bar" style="margin-top:18px"><button class="pri" id="bAdd">Добавить баннер</button></div></div>
+   <div class="card" style="padding:0"><table><tbody id="bBody"></tbody></table></div>
   </section>
 
   <section id="s-set">
@@ -216,7 +227,7 @@ $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); 
 document.querySelectorAll('#nav button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === 's-' + b.dataset.t));
-  ({ users: loadUsers, accounts: loadAccounts, fb: loadFb, stats: loadStats, cat: loadCat, ann: loadAnn, set: loadSet })[b.dataset.t]();
+  ({ users: loadUsers, accounts: loadAccounts, fb: loadFb, stats: loadStats, cat: loadCat, ann: loadAnn, ban: loadBan, set: loadSet })[b.dataset.t]();
 });
 
 // ---------- пользователи
@@ -480,6 +491,32 @@ async function loadAnn() {
 $('aAdd').onclick = async () => {
   const text = $('aText').value.trim(); if (!text) { toast('Напишите текст'); return; }
   must(await sb.from('announcements').insert({ title: $('aTitle').value.trim() || null, text, level: $('aLevel').value, target: $('aTarget').value })); $('aText').value = ''; $('aTitle').value = ''; toast('Опубликовано'); loadAnn();
+};
+
+// ---------- баннеры (settings.banners)
+const isHttp = (u) => /^https?:\/\/[^\s]+$/i.test(u || '');
+let banners = [];
+async function loadBan() {
+  banners = (await getSetting('banners', [])) || [];
+  $('bBody').innerHTML = banners.length ? banners.map((b, i) => `<tr><td style="width:180px">${b.img ? `<img src="${esc(b.img)}" alt="" style="max-width:170px;max-height:70px;display:block;${b.active === false ? 'opacity:.4' : ''}">` : '<span class="hint">без картинки</span>'}</td>
+    <td style="width:100%"><div style="font-weight:500">${esc(b.title || '')}</div><small><a href="${esc(b.url)}" target="_blank" rel="noreferrer">${esc(b.url)}</a></small>${b.active === false ? '<small>скрыт</small>' : ''}</td>
+    <td style="white-space:nowrap"><button class="sm" data-bu="${i}" ${i ? '' : 'disabled'}>↑</button> <button class="sm" data-bt="${i}">${b.active === false ? 'показать' : 'скрыть'}</button> <button class="sm danger" data-bd="${i}">удалить</button></td></tr>`).join('')
+    : '<tr><td class="empty">Баннеров пока нет. Пока их нет, блок внизу расширения не показывается.</td></tr>';
+  const saveB = async () => { await putSetting('banners', banners); loadBan(); };
+  $('bBody').querySelectorAll('[data-bt]').forEach((x) => x.onclick = async () => { const b = banners[+x.dataset.bt]; b.active = b.active === false; await saveB(); });
+  $('bBody').querySelectorAll('[data-bu]').forEach((x) => x.onclick = async () => { const i = +x.dataset.bu; [banners[i - 1], banners[i]] = [banners[i], banners[i - 1]]; await saveB(); });
+  $('bBody').querySelectorAll('[data-bd]').forEach((x) => x.onclick = async () => { if (!confirm('Удалить баннер?')) return; banners.splice(+x.dataset.bd, 1); await saveB(); });
+}
+const bPrev = () => { const u = $('bImg').value.trim(); $('bPrev').innerHTML = isHttp(u) ? `<img src="${esc(u)}" alt="" style="max-width:100%;max-height:120px">` : ''; };
+$('bImg').oninput = bPrev;
+$('bAdd').onclick = async () => {
+  const img = $('bImg').value.trim(), url = $('bUrl').value.trim(), title = $('bTitle').value.trim();
+  if (!isHttp(url)) { toast('Укажите, куда ведёт баннер: адрес с https://'); return; }
+  if (img && !isHttp(img)) { toast('Адрес картинки должен начинаться с https://'); return; }
+  if (!img && !title) { toast('Нужна картинка или подпись'); return; }
+  banners = (await getSetting('banners', [])) || [];
+  banners.push({ img: img || '', url, title, active: true });
+  await putSetting('banners', banners); $('bImg').value = $('bUrl').value = $('bTitle').value = ''; bPrev(); toast('Баннер добавлен'); loadBan();
 };
 
 // ---------- доступ и подписка
