@@ -3,6 +3,7 @@ import { render, countVariants } from './lib/spintax.js';
 import { guessEngine } from './lib/engines.js';
 import { initCatalog } from './catalog_ui.js';
 import { explain } from './explain.js';
+import { accountInfo, signIn, signUp, signOut } from './lib/account.js';
 
 const $ = (id) => document.getElementById(id);
 const send = (m) => chrome.runtime.sendMessage(m);
@@ -25,6 +26,7 @@ document.querySelectorAll('#nav button').forEach((b) => (b.onclick = () => {
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === 's-' + b.dataset.t));
   if (b.dataset.t === 'more') { renderReport(); helperState(); $('autoUpdate').checked = cfg.settings.autoUpdate !== false; }
   if (b.dataset.t === 'log') { renderLog(); renderFails(); renderDone(); renderRun(); }
+  if (b.dataset.t === 'news') renderNews(true);
 }));
 
 // ---------- взаимопиар
@@ -543,8 +545,59 @@ async function renderCloud() {
   if (c.status === 'blocked') show('bad', 'Доступ к боту отключён разработчиком' + (c.block_reason ? ': ' + c.block_reason : '') + '. Ваш ID: ' + (rt.cloudId || '—'));
   else if (c.settings && c.settings.require_plan === true && !(c.plan && c.plan !== 'free' && (!c.paid_until || new Date(c.paid_until) > new Date())))
     show('warn', 'Для работы бота нужна подписка. Сообщите разработчику свой ID: ' + (rt.cloudId || '—'));
-  for (const a of (c.announcements || [])) if (!seen.has(a.id)) show(a.level, a.text, a.id);
+  for (const a of (c.announcements || [])) if (!seen.has(a.id) && a.level !== 'info') show(a.level, a.text, a.id);
+  renderNews(false);
 }
+// ---------- вкладка «Что нового?»
+async function renderNews(open) {
+  const rt = await getRuntime(); const c = rt.cloud || {};
+  const seen = new Set(rt.cloudSeen || []);
+  const list = c.announcements || [];
+  const unseen = list.filter((a) => !seen.has(a.id)).length;
+  $('newsBadge').textContent = unseen ? String(unseen) : '';
+  if (!open) return;
+  const box = $('newsList'); box.innerHTML = '';
+  $('newsCnt').textContent = list.length ? `Всего: ${list.length}` : '';
+  if (!list.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Пока ничего нет. Здесь появятся обновления, которые публикует разработчик.'; box.appendChild(p); }
+  for (const a of list) {
+    const d = document.createElement('div'); d.className = 'news-item' + (seen.has(a.id) ? '' : ' new');
+    d.style.cssText = 'border-top:1px solid var(--b);padding:16px 0' + (seen.has(a.id) ? '' : ';border-left:2px solid var(--bad);padding-left:14px');
+    const h = document.createElement('div'); h.style.cssText = 'font:400 17px var(--sans)';
+    h.textContent = (a.title || (a.level === 'info' ? 'Обновление' : 'Важно')) + (seen.has(a.id) ? '' : '  · новое');
+    const t = document.createElement('div'); t.style.cssText = 'margin-top:6px;white-space:pre-wrap;font:300 15px/1.5 var(--sans)'; t.textContent = a.text;
+    const m = document.createElement('div'); m.className = 'hint'; m.style.marginTop = '8px';
+    m.textContent = a.ts ? new Date(a.ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    d.append(h, t, m); box.appendChild(d);
+  }
+  // открыли вкладку: всё показанное считаем прочитанным (подсветка остаётся до перерисовки)
+  await patchRuntime({ cloudSeen: [...new Set([...(rt.cloudSeen || []), ...list.map((a) => a.id)])].slice(-300) });
+  $('newsBadge').textContent = '';
+}
+$('newsAll').onclick = async () => { const r = await getRuntime(); const ids = ((r.cloud || {}).announcements || []).map((a) => a.id); await patchRuntime({ cloudSeen: [...new Set([...(r.cloudSeen || []), ...ids])].slice(-300) }); renderNews(true); };
+
+// ---------- вход и регистрация (почта + пароль)
+async function renderAuth() {
+  const a = await accountInfo();
+  $('authOut').hidden = !!a; $('authSigned').hidden = !a;
+  if (a) $('authWho').textContent = a.email;
+}
+const authMsg = (id, text, bad) => { const e = $(id); e.textContent = text; e.style.color = bad ? 'var(--bad)' : ''; };
+async function authDo(fn, okText) {
+  const email = $('authMail').value.trim(); const pass = $('authPass').value;
+  if (!email || !pass) return authMsg('authMsg', 'Укажите почту и пароль.', true);
+  for (const b of ['authIn', 'authUp']) $(b).disabled = true;
+  try {
+    const res = await fn(email, pass);
+    $('authPass').value = '';
+    if (res && res.need_confirm) authMsg('authMsg', 'Аккаунт создан. Откройте письмо от сервиса, подтвердите почту и затем войдите.', false);
+    else { authMsg('authMsg', okText, false); await renderAuth(); }
+  } catch (e) { authMsg('authMsg', String(e.message || e), true); }
+  finally { for (const b of ['authIn', 'authUp']) $(b).disabled = false; }
+}
+$('authIn').onclick = () => authDo(signIn, 'Вы вошли. Установка привязана к аккаунту.');
+$('authUp').onclick = () => authDo(signUp, 'Готово. Аккаунт создан и вход выполнен.');
+$('authOutBtn').onclick = async () => { await signOut(); authMsg('authMsg2', 'Вы вышли из аккаунта.', false); await renderAuth(); };
+
 $('accCopy').onclick = async () => { try { await navigator.clipboard.writeText($('accId').textContent); $('accCopy').textContent = 'Скопировано'; setTimeout(() => ($('accCopy').textContent = 'Скопировать'), 1500); } catch {} };
 chrome.storage.onChanged.addListener((ch) => { if (ch.runtime && JSON.stringify((ch.runtime.newValue || {}).cloud) !== JSON.stringify((ch.runtime.oldValue || {}).cloud)) renderCloud(); });
 
@@ -556,7 +609,7 @@ async function init() {
   cfg.exchange = cfg.exchange || {}; cfg.exchange.partners = cfg.exchange.partners || []; cfg.exchange.our = cfg.exchange.our || {};
   renderJobs(); renderTpls(); renderSettings(); renderOur(); renderPartners();
   catalog = initCatalog(() => cfg, save, renderPartners, uid);
-  renderCloud(); send({ type: 'cloudPing' }).then(renderCloud).catch(() => {});
+  renderCloud(); renderAuth(); renderNews(false); send({ type: 'cloudPing' }).then(() => { renderCloud(); renderNews(false); }).catch(() => {});
 }
 init();
 
