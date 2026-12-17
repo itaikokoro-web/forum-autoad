@@ -529,7 +529,6 @@ async function renderCloud() {
   if (rt.cloudId) $('accId').textContent = rt.cloudId;
   const info = [];
   if (c.ts) info.push('Связь с кабинетом: ' + new Date(c.ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }));
-  if (c.plan) info.push('Тариф: ' + (c.plan === 'free' ? 'бесплатный' : c.plan) + (c.paid_until ? ', оплачено до ' + new Date(c.paid_until).toLocaleDateString('ru-RU') : ''));
   if (c.status === 'blocked') info.push('Доступ отключён' + (c.block_reason ? ': ' + c.block_reason : ''));
   if (c.error && (!c.ts || c.errTs > c.ts)) info.push('Кабинет сейчас недоступен — бот работает как обычно.');
   $('accInfo').textContent = info.join(' · ');
