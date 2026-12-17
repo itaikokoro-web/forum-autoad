@@ -335,7 +335,8 @@ async function readPartnerAd(t, partner, eng, threadUrl) {
   let r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock });
   if (!r.blocks.length) { await sleep(1500); r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock }); }   // страница могла дорисоваться
   const d = r.diag || {};
-  { const tt = await t.run(topicTitleOnPage, { site: partner.name }).catch(() => ''); if (tt && PARTNER_RE.test(tt)) return { error: partnerTopicError(tt, threadUrl), partnerTopic: true }; }
+  const tt = await t.run(topicTitleOnPage, { site: partner.name }).catch(() => '');
+  if (tt && PARTNER_RE.test(tt)) return { error: partnerTopicError(tt, threadUrl), partnerTopic: true };
   if (!r.noPost && !r.blocks.length && (r.quoted || []).length) {   // код рекламы оформлен рамкой-цитатой: берём, если в нём адрес этого форума
     const own = r.quoted.filter((b) => ownsCode(b, partner, d));
     if (own.length) r.blocks = own;
@@ -363,7 +364,7 @@ async function readPartnerAd(t, partner, eng, threadUrl) {
   const list = own.length ? own : ads;
   const n = Math.max(1, Number(partner.codeIndex) || 1);
   const pick = list[Math.min(n, list.length) - 1];
-  return { text: pick, count: r.blocks.length };
+  return { text: pick, count: r.blocks.length, title: (tt || '').slice(0, 200) };
 }
 
 const isPostLink = (u) => /(pid=\d+|#p\d+|#pid\d+)/.test(u || '');
@@ -407,7 +408,7 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
         const ttl = (Number(cfg.settings.adCacheHours) || 0) * 3600 * 1000;
         const c = !dry && ttl > 0 ? (adCache || {})[partner.id] : null;
         if (c && c.thread === threadUrl && c.text && Date.now() - c.ts < ttl) {
-          partnerAd = c.text;
+          partnerAd = c.text; if (c.title) extra.partnerTitle = c.title;
           await log(`    беру запомненный код рекламы (скопирован ${Math.max(1, Math.round((Date.now() - c.ts) / 60000))} мин назад), страницу не загружаю.`);
         } else {
           let r = await readPartnerAd(tp, partner, ePar, threadUrl);
@@ -417,8 +418,8 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
             r = await readPartnerAd(tp, partner, ePar, threadUrl);
           }
           if (r.error) return { status: 'error', error: r.error, extra };
-          partnerAd = r.text;
-          extra.adFresh = { thread: threadUrl, text: partnerAd };
+          partnerAd = r.text; if (r.title) extra.partnerTitle = r.title;
+          extra.adFresh = { thread: threadUrl, text: partnerAd, title: r.title || '' };
           await log(`    скопировано ${partnerAd.length} симв.: ${partnerAd.slice(0, 80).replace(/\s+/g, ' ')}…`);
         }
         extra.partnerAdPreview = partnerAd.slice(0, 160);
@@ -435,6 +436,7 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
       const readyPar = await openPar();
       if (readyPar.status === 'ready') {   // последняя проверка перед публикацией: тема не партнёрская
         const tt = await tp.run(topicTitleOnPage, { site: partner.name }).catch(() => '');
+        if (tt && !extra.partnerTitle) extra.partnerTitle = tt.slice(0, 200);
         if (tt && PARTNER_RE.test(tt)) return { status: 'error', error: partnerTopicError(tt, threadUrl), extra };
       }
       if (readyPar.status !== 'ready') return { status: readyPar.status, error: readyPar.error, limitFull: readyPar.limitFull, limitTitle: ((readyPar.error || '').match(/тема «([^»]+)» заполнена/) || [])[1] || '', extra };
