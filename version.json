@@ -1,5 +1,5 @@
 {
-  "version": "1.22.7",
-  "notes": "лимиты обменов больше не сбрасываются удалением партнёров и сами обновляются через сутки; лимиты настраивает только администратор",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.7/forum_autoad_ext.zip"
+  "version": "1.22.8",
+  "notes": "исправлено зависание прогона, если страница форума перестала отвечать (всплывающее окно и т. п.): через 40 с вкладка заменяется и бот идёт дальше; оборванный прогон больше не остаётся «идущим»",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.8/forum_autoad_ext.zip"
 }
