@@ -290,6 +290,13 @@ export function readLoginResult() {
 // Ссылки на странице, чей адрес подходит под regex; возвращает абсолютный href и текст.
 export function collectLinks(a) {
   const re = new RegExp(a.hrefRe);
+  const rowNames = (el) => {
+    const tr = el.closest('tr, .forum, li.forum');
+    const f = tr && tr.querySelector("a[href*='viewforum.php'], a[href*='forumdisplay.php'], a[href*='forum-']");
+    if (!f || f === el) return '';
+    const names = [...tr.querySelectorAll('a[href]')].filter((x) => x.href === f.href).map((x) => (x.textContent || '').trim().replace(/\s+/g, ' ')).filter(Boolean);
+    return [...new Set(names)].join(' | ');
+  };
   const out = [], seen = new Set();
   // within: только ссылки из списка тем раздела (без меню и шапки форума, которые повторяются на каждой странице)
   let scope = [...document.querySelectorAll('a[href]')];
@@ -297,7 +304,9 @@ export function collectLinks(a) {
   for (const el of scope) {
     if (!re.test(el.href)) continue;
     const text = (el.textContent || '').trim().replace(/\s+/g, ' ');
-    if (!text || seen.has(el.href)) continue;
+    if (!text) continue;
+    // одна и та же ссылка дважды: «Obiter Dictum» и подпись «обмен рекламными листовками» — запоминаем оба названия
+    if (seen.has(el.href)) { const o = out.find((x) => x.href === el.href); if (o && o.text !== text && !(o.alt || '').includes(text)) o.alt = ((o.alt ? o.alt + ' | ' : '') + text).slice(0, 200); continue; }
     seen.add(el.href);
     const row = el.closest('.tclcon, tr, li, .topic, .forum');
     const cell = el.closest('.tclcon, .forum-desc, .forumdesc, td, li');
@@ -311,8 +320,9 @@ export function collectLinks(a) {
       last: !!el.closest("[class*=lastpost], [class*=last-post], .tcr, .news-item, [class*=news]"),
       closed: !!(row && (row.matches('.iclosed, [class*=closed]') || row.querySelector('.closedatafield, [class*=closed], .iclosed'))),
       // название раздела в той же строке главной: ссылка «последнее сообщение» в строке раздела «Реклама»
-      rowName: (() => { const tr = el.closest('tr, .forum, li.forum'); const f = tr && tr.querySelector("a[href*='viewforum.php'], a[href*='forumdisplay.php'], a[href*='forum-']"); return f && f !== el ? (f.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80) : ''; })(),
-      rowHead: (() => { const tr = el.closest('tr, .forum, li.forum'); const f = tr && tr.querySelector("a[href*='viewforum.php'], a[href*='forumdisplay.php'], a[href*='forum-']"); return f && f !== el ? ((f.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80) + (tags ? ' ' + tags : '')) : ''; })(),
+      // название раздела в строке (со всеми подписями той же ссылки: «Obiter Dictum | обмен рекламными листовками»)
+      rowName: rowNames(el).slice(0, 160),
+      rowHead: (() => { const n = rowNames(el); return n ? (n.slice(0, 160) + (tags ? ' ' + tags : '')) : ''; })(),
       page: /^\d+$/.test(text) || /[?&]p=\d+/.test(el.href) && /^\d+$/.test(text) });
   }
   return out;
@@ -473,6 +483,11 @@ export function codeTopicLinks(a) {
 // Заголовок открытой темы (h1 / заголовок страницы). Самодостаточная функция для chrome.scripting.
 export function topicTitleOnPage(arg) {
   const q = (sel) => { const e = document.querySelector(sel); return e ? (e.textContent || '').replace(/\s+/g, ' ').trim() : ''; };
+  // на странице ответа (post.php, newreply.php) в заголовке стоит название раздела, а не темы: берём тему из «хлебных крошек»
+  if (/\/(post|newreply|posting)\.php/i.test(location.pathname)) {
+    const t = [...document.querySelectorAll('#pun-crumbs1 a, #pun-crumbs2 a, .crumbs a, .navigation a, .breadcrumb a, .linkst a')].filter((x) => /viewtopic\.php|showthread\.php/.test(x.getAttribute('href') || '')).pop();
+    return t ? (t.textContent || '').replace(/\s+/g, ' ').trim() : '';
+  }
   // rusff/mybb.ru: #pun-main h1 — название темы (#pun-title h1 — это название форума, его не берём)
   const h = q('#pun-main h1 span') || q('#pun-main h1') || q('.navigation .active') || q('#topic-title') || q('h1.topic-title');
   if (h) return h;

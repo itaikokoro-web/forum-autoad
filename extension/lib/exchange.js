@@ -268,9 +268,11 @@ async function discover(t, partner, eng, log) {
   const seen = new Set(); const topics = []; const forums = [];
   for (const l of links) {
     if (l.page && !l.last) continue;
-    if (isPartnerSection(l.rowName) || (!isTopic0(l, eng) && isPartnerSection(l.text))) continue;   // темы и подразделы партнёрского раздела — никогда
+    const names = [l.text, ...String(l.alt || '').split(' | ')].filter(Boolean);   // у ссылки на раздел бывает два названия: «Obiter Dictum» и «обмен рекламными листовками»
+    if (isPartnerSection(l.rowName) || (!isTopic0(l, eng) && isPartnerSection(names.join(' | ')))) continue;   // темы и подразделы партнёрского раздела — никогда
     const isTopic = eng.topicLinkRe.test(l.href) || /viewtopic\.php\?pid=\d+/.test(l.href);
-    let sc = isTopic ? topicScore(l.text) : score(l.text);
+    let sc = isTopic ? topicScore(l.text) : Math.max(...names.map(score));
+    if (!isTopic && sc && score(l.text) < sc) l.text = names.find((n) => score(n) === sc) || l.text;   // в журнал — рекламное название
     // раздел с «поэтическим» названием: смотрим описание («НЕФРИТОВЫЙ ЖЕЗЛ [реклама]»)
     let viaCtx = false;
     if (!sc && !l.last && l.ctx && !(isTopic ? BADT : BAD).test(l.text)) {   // только начало описания: «[реклама]» рядом с названием, а не случайное слово в тексте
@@ -287,30 +289,54 @@ async function discover(t, partner, eng, log) {
       topics.push({ href, text: l.text, sc: sc + (l.last ? 1 : 0), n: titleNum(l.text), last: !!l.last });
     } else forums.push({ href: l.href, text: l.text, sc, viaCtx });
   }
+  // «Активные темы» форума: рекламная тема почти всегда там (у Мийрона «Общая рекламная тема #173», даже если в карточке старая)
+  const recent = [];
+  if (/viewtopic\\\.php/.test(eng.topicLinkRe.source)) {
+    try {
+      await t.open(base + '/search.php?action=show_recent');
+      const rl = await t.run(collectLinks, { hrefRe: eng.topicLinkRe.source, within: '.tclcon, .tcl, #pun-searchtopics, .forum, table' });
+      for (const l of rl) {
+        if (l.page || l.last) continue;
+        const sc = topicScore(l.text); if (sc < 4) continue;
+        const href = topicBase(l.href, eng); if (seen.has(href) || recent.some((x) => x.href === href)) continue;
+        recent.push({ href, text: l.text, sc, n: titleNum(l.text) });
+      }
+      recent.sort((a, b) => b.sc - a.sc || b.n - a.n);
+      if (recent.length) await log(`    в «Активных темах»: ` + recent.slice(0, 3).map((x) => `«${x.text}»`).join(', '));
+    } catch { /* поиск закрыт для гостей — не страшно */ }
+  }
   topics.sort((a, b) => b.sc - a.sc || b.n - a.n);
   forums.sort((a, b) => b.sc - a.sc);
+  // смотрим два лучших раздела, а не один: у Soul Love «Пиар» (личные темы игроков, писать нельзя) весит больше, чем
+  // «Перерыв на рекламу», где лежит общая «Рекламообмен #446». Темы потом сравниваем по силе их собственного названия.
   let fromForum = [];
-  if (forums.length) {
-    const best = forums[0];
-    await t.open(best.href);
-    const tl = (await t.run(collectLinks, { hrefRe: eng.topicLinkRe.source, within: eng.topicList || '.tclcon, .subject_new, .subject_old, [id^=tid_], .topictitle, .topic-title' })).filter((l) => !l.last && !l.page);
-    const seenF = new Set(); const ft = [];
-    tl.forEach((l, i) => { const u = topicBase(l.href, eng); if (seenF.has(u)) return; seenF.add(u); ft.push({ ...l, href: u, sc: topicScore(l.text), i }); });
-    // открытая тема с самым подходящим названием; среди одинаковых — с наибольшим номером («Реклама #8»)
-    const open = ft.filter((x) => !x.closed && !BADT.test(x.text));
-    // темы без «рекламных» слов берём, только если сам раздел явно рекламный («Реклама», «[реклама]») и подходящих по названию нет;
-    // иначе в кандидаты попадают «F.A.Q.», «Занятые внешности» и т. п.
-    const named = open.filter((x) => x.sc > 0);
-    // раздел, найденный по описанию («cornucopia — реклама»): темы там называются как угодно («свежие газеты #10») — берём свежие по номеру
-    const byNum = (xs) => xs.slice().sort((a, b) => titleNum(b.text) - titleNum(a.text) || a.i - b.i);
-    const pool = named.length ? named : (!best.viaCtx && best.sc >= 4 ? open.slice(0, 3) : (best.viaCtx && best.sc >= 3 ? byNum(open).slice(0, 3) : []));
-    pool.sort((a, b) => b.sc - a.sc || titleNum(b.text) - titleNum(a.text) || a.i - b.i);
-    fromForum = pool.slice(0, 5);
-    if (pool.length) await log(`    раздел «${best.text}»: ` + pool.slice(0, 3).map((x) => `«${x.text}»`).join(', '));
+  for (const best of forums.slice(0, 2)) {
+    try {
+      await t.open(best.href);
+      const tl = (await t.run(collectLinks, { hrefRe: eng.topicLinkRe.source, within: eng.topicList || '.tclcon, .subject_new, .subject_old, [id^=tid_], .topictitle, .topic-title' })).filter((l) => !l.last && !l.page);
+      const seenF = new Set(); const ft = [];
+      tl.forEach((l, i) => { const u = topicBase(l.href, eng); if (seenF.has(u)) return; seenF.add(u); ft.push({ ...l, href: u, sc: topicScore(l.text), i }); });
+      // открытая тема с самым подходящим названием; среди одинаковых — с наибольшим номером («Реклама #8»)
+      const open = ft.filter((x) => !x.closed && !BADT.test(x.text));
+      // темы без «рекламных» слов берём, только если сам раздел явно рекламный («Реклама», «[реклама]») и подходящих по названию нет;
+      // иначе в кандидаты попадают «F.A.Q.», «Занятые внешности» и т. п.
+      const named = open.filter((x) => x.sc > 0);
+      // раздел, найденный по описанию («cornucopia — реклама»): темы там называются как угодно («свежие газеты #10») — берём свежие по номеру
+      const byNum = (xs) => xs.slice().sort((a, b) => titleNum(b.text) - titleNum(a.text) || a.i - b.i);
+      const pool = (named.length ? named : (!best.viaCtx && best.sc >= 4 ? open.slice(0, 3) : (best.viaCtx && best.sc >= 3 ? byNum(open).slice(0, 3) : [])))
+        .map((x) => ({ ...x, sc: x.sc || 3 }));   // тема без рекламных слов в рекламном разделе — слабый, но кандидат
+      pool.sort((a, b) => b.sc - a.sc || titleNum(b.text) - titleNum(a.text) || a.i - b.i);
+      fromForum.push(...pool.slice(0, 5));
+      if (pool.length) await log(`    раздел «${best.text}»: ` + pool.slice(0, 3).map((x) => `«${x.text}»`).join(', '));
+    } catch { /* раздел не открылся — смотрим следующий */ }
   }
   // порядок: активные темы (ссылка «последнее сообщение» в рекламном разделе) → темы раздела → прочие ссылки
-  const out = []; const add = (x) => { if (!out.some((o) => o.href === x.href)) out.push({ href: x.href, text: x.text }); };
-  topics.filter((x) => x.last).forEach(add); fromForum.forEach(add); topics.filter((x) => !x.last).forEach(add);
+  // все кандидаты сравниваем по силе названия («Рекламообмен #446» сильнее «Реклама [Hazel Mayflower] #1»); при равенстве —
+  // активная тема из строки рекламного раздела, потом «Активные темы», темы разделов, прочие ссылки
+  const cand = []; const add = (x) => { const o = cand.find((c) => c.href === x.href); if (o) { o.sc = Math.max(o.sc, x.sc || 0); return; } cand.push({ href: x.href, text: x.text, sc: x.sc || 0, k: cand.length }); };
+  topics.filter((x) => x.last).forEach(add); recent.slice(0, 3).forEach(add); fromForum.forEach(add); topics.filter((x) => !x.last).forEach(add);
+  cand.sort((a, b) => b.sc - a.sc || a.k - b.k);
+  const out = cand.map(({ href, text }) => ({ href, text }));
   if (out.length) await log(`Кандидаты на рекламную тему «${partner.name}»: ` + out.slice(0, 4).map((c) => `«${c.text}»`).join(', '));
   else await log(`На главной «${partner.name}» нет ссылок на рекламу/пиар (проверено ${links.length} ссылок на разделы и темы)${st.empty ? '; форум показывает «Форум пуст»' : ''}`);
   return { items: out.slice(0, 6), frozen: !!st.frozen, empty: !!st.empty, maint: !!st.maint };
@@ -463,7 +489,7 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
         ensure: () => ensureLogin(tp, partner, ePar, cfg, log, { pages: [threadUrl] }), ...sp });
       const readyPar = await openPar();
       if (readyPar.status === 'ready') {   // последняя проверка перед публикацией: тема не партнёрская
-        const tt = await tp.run(topicTitleOnPage, { site: partner.name }).catch(() => '');
+        const tt = extra.partnerTitle || await tp.run(topicTitleOnPage, { site: partner.name }).catch(() => '');
         if (tt && !extra.partnerTitle) extra.partnerTitle = tt.slice(0, 200);
         if (tt && PARTNER_RE.test(tt)) return { status: 'error', error: partnerTopicError(tt, threadUrl), extra };
         const sec = await tp.run(topicSectionOnPage, {}).catch(() => '');
