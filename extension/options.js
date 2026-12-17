@@ -136,7 +136,7 @@ async function renderPartners() {
     const meta = document.createElement('div'); meta.className = 'pmeta';
     const chip = (k, v, title) => { const c = document.createElement('div'); c.className = 'mchip'; const i = document.createElement('i'); i.textContent = k; const sp = document.createElement('span'); sp.textContent = v; c.append(i, sp); if (title) c.title = title; meta.appendChild(c); };
     chip('аккаунт', p.nick || 'PR-аккаунт форума'); chip('вход', p.password ? 'по паролю' : 'кнопка PR');
-    chip('тема', p.adThread ? 'указана' : 'автопоиск', p.adThread || ''); chip('повтор', Number(p.repeatDays) > 0 ? `раз в ${p.repeatDays} дн.` : 'один раз');
+    chip('тема', p.adThread ? 'указана' : 'автопоиск', p.adThread || '');
     card.appendChild(meta);
     if (bad) {
       const x = explain(lh); const until = (rt.blockedUntil || {})[hostOf(p.url)];
@@ -167,7 +167,7 @@ function openPartner(p) {
   $('pTitle').textContent = p ? 'Изменить партнёра' : 'Добавить партнёра';
   $('pUrl').value = p?.url || ''; $('pName').value = p?.name || ''; $('pEngine').value = p?.engine || 'rusff';
   $('pNick').value = p?.nick || ''; $('pPass').value = p?.password || '';   // данные «Наш форум» сюда не подставляем: они только для нашего форума
-  $('pRepeat').value = p?.repeatDays ?? 0; $('pThread').value = p?.adThread || ''; $('pBtn').value = p?.prButton || ''; $('pCode').value = p?.codeIndex || 1;
+  $('pThread').value = p?.adThread || ''; $('pBtn').value = p?.prButton || ''; $('pCode').value = p?.codeIndex || 1;
   $('pdlg').showModal();
 }
 $('pUrl').addEventListener('input', () => {
@@ -181,7 +181,7 @@ $('partForm').addEventListener('submit', (e) => {
   let u; try { u = new URL(url); } catch { alert('Адрес форума должен начинаться с http:// или https://'); e.preventDefault(); return; }
   url = u.origin;
   const part = { id: editPid || uid(), name: $('pName').value.trim() || u.host, url, engine: $('pEngine').value, nick: $('pNick').value.trim(),
-    password: $('pPass').value, adThread: $('pThread').value.trim(), prButton: $('pBtn').value.trim(), codeIndex: Math.max(1, Number($('pCode').value) || 1), repeatDays: Math.max(0, Number($('pRepeat').value) || 0) };
+    password: $('pPass').value, adThread: $('pThread').value.trim(), prButton: $('pBtn').value.trim(), codeIndex: Math.max(1, Number($('pCode').value) || 1) };
   if (editPid) cfg.exchange.partners = cfg.exchange.partners.map((x) => (x.id === editPid ? part : x)); else cfg.exchange.partners.push(part);
   if (editPid) send({ type: 'unflag', id: editPid });
   save(); renderPartners();
