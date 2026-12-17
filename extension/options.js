@@ -437,7 +437,7 @@ chrome.storage.onChanged.addListener((ch) => {
 // ---------- админ-кабинет: объявления, доступ, ID пользователя
 // Баннеры внизу страницы: задаются в админке (settings.banners), приходят вместе с ответом кабинета
 // Баннеры из кабинета (settings.banners): логотип в углу время от времени переворачивается и показывает баннер на обороте
-const FLIP_EVERY = 25000, FLIP_SHOW = 7000;
+const FLIP_EVERY = 12000, FLIP_SHOW = 7000;
 let flipList = [], flipIdx = 0, flipTimer = null, flipHold = false;
 function renderPromo(c) {
   const ok = (u) => /^https?:\/\//.test(u || '');
@@ -447,7 +447,7 @@ function renderPromo(c) {
   renderPromo.key = key;
   flipList = all.slice().sort(() => Math.random() - 0.5); flipIdx = 0;
   clearTimeout(flipTimer); $('flip').classList.remove('on');
-  if (flipList.length) flipTimer = setTimeout(flipShow, 6000);   // первый раз — вскоре после открытия
+  if (flipList.length) flipTimer = setTimeout(flipShow, 4000);   // первый раз — вскоре после открытия
 }
 function flipFill(b) {
   const back = $('brandBack'); back.innerHTML = ''; back.href = b.url; back.title = b.title || '';
