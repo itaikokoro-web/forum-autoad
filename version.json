@@ -1,5 +1,5 @@
 {
-  "version": "1.22.10",
-  "notes": "Автореклама теперь называется «Ворон»: новый логотип и иконка; логотип в меню время от времени показывает рекомендуемые баннеры; всплывающее окно значка переделано под взаимный PR",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.10/forum_autoad_ext.zip"
+  "version": "1.22.11",
+  "notes": "логотип в меню и во всплывающем окне — только ворон, без надписи",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.11/forum_autoad_ext.zip"
 }
