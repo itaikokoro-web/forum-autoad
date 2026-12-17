@@ -53,11 +53,16 @@ export const DEFAULT_CONFIG = {
   },
 };
 
+// лимиты задаёт администратор в кабинете (общие + для установки); приходят с ext_ping
+const CLOUD_LIMIT_KEYS = ['maxPerDay', 'maxPerForum', 'maxPerThread', 'maxExchangesPerDay'];
 export async function getConfig() {
-  const { config } = await chrome.storage.local.get('config');
+  const { config, runtime } = await chrome.storage.local.get(['config', 'runtime']);
   const c = config || {};
+  const cl = ((runtime || {}).cloud || {}).limits || {};
+  const limits = {};
+  for (const k of CLOUD_LIMIT_KEYS) if (typeof cl[k] === 'number' && cl[k] >= 0) limits[k] = cl[k];
   return {
-    settings: { ...DEFAULT_CONFIG.settings, ...(c.settings || {}) },
+    settings: { ...DEFAULT_CONFIG.settings, ...(c.settings || {}), ...limits },
     variables: c.variables || { ...DEFAULT_CONFIG.variables },
     templates: c.templates && Object.keys(c.templates).length ? c.templates : { ...DEFAULT_CONFIG.templates },
     jobs: c.jobs || [],
