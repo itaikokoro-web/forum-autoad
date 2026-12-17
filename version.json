@@ -1,5 +1,5 @@
 {
-  "version": "1.22.2",
-  "notes": "исправлено отображение счётчиков новых сообщений в меню (цифра в кружке, без наложения на текст)",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.2/forum_autoad_ext.zip"
+  "version": "1.22.3",
+  "notes": "исправлено: красные счётчики в меню не сбрасывались после открытия «Что нового?» и «Связь с разработчиком»",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.22.3/forum_autoad_ext.zip"
 }
