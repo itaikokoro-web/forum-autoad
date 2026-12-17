@@ -62,7 +62,7 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
  <aside class="side">
   <div class="brand"><b>Автореклама</b><small>кабинет разработчика</small></div>
   <nav id="nav">
-   <button data-t="users" class="on">Пользователи</button><button data-t="accounts">Аккаунты</button><button data-t="stats">Статистика</button>
+   <button data-t="users" class="on">Пользователи</button><button data-t="accounts">Аккаунты</button><button data-t="fb">Обратная связь <em id="aFbBadge" style="font-style:normal;color:var(--bad);margin-left:4px"></em></button><button data-t="stats">Статистика</button>
    <button data-t="cat">Каталог</button><button data-t="ann">Объявления</button><button data-t="set">Доступ и подписка</button>
   </nav>
   <div class="side-foot"><div id="who"></div><button class="sm" id="logout" style="margin-top:10px">Выйти</button></div>
@@ -82,6 +82,22 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
     <div class="bar"><input id="aQ2" placeholder="поиск: почта или ID" style="width:300px"><button id="aReload">Обновить</button></div></div>
    <div class="card" style="padding:0;overflow:auto"><table><thead><tr>
     <th>Почта</th><th>ID аккаунта</th><th>Регистрация</th><th>Последний вход</th><th>Установок</th><th></th></tr></thead><tbody id="aBody2"></tbody></table></div>
+  </section>
+
+  <section id="s-fb">
+   <div class="page-h"><div><h2>Обратная связь</h2><p>Диалоги с пользователями и тестерами. Диалог не пропадает, пока вы не отметите его решённым.</p></div>
+    <div class="bar"><select id="fbAF" style="width:auto"><option value="open">открытые</option><option value="resolved">решённые</option><option value="all">все</option></select><button id="fbAR">Обновить</button></div></div>
+   <div style="display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start">
+    <div class="card" style="padding:0;overflow:auto;max-height:70vh"><table><tbody id="fbABody"></tbody></table></div>
+    <div class="card" id="fbAMain">
+     <div id="fbAHead" class="hint" style="margin-bottom:12px">Выберите диалог слева.</div>
+     <div id="fbAMsgs" style="display:flex;flex-direction:column;gap:12px;max-height:50vh;overflow:auto;padding:4px 2px 12px"></div>
+     <div id="fbAForm" hidden>
+      <textarea id="fbAText" rows="3" style="font-family:var(--sans);font-size:15px" placeholder="Ответ пользователю. Скриншот можно вставить: Ctrl+V"></textarea>
+      <div class="bar"><input type="file" id="fbAFile" accept="image/png,image/jpeg,image/webp" hidden><button id="fbAAttach">Прикрепить скриншот</button><span class="hint" id="fbAAtt"></span>
+       <button class="pri" id="fbASend" style="margin-left:auto">Ответить</button><button id="fbAStatus">Отметить решённым</button></div>
+     </div>
+    </div></div>
   </section>
 
   <section id="s-stats">
@@ -181,7 +197,7 @@ $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); 
 document.querySelectorAll('#nav button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === 's-' + b.dataset.t));
-  ({ users: loadUsers, accounts: loadAccounts, stats: loadStats, cat: loadCat, ann: loadAnn, set: loadSet })[b.dataset.t]();
+  ({ users: loadUsers, accounts: loadAccounts, fb: loadFb, stats: loadStats, cat: loadCat, ann: loadAnn, set: loadSet })[b.dataset.t]();
 });
 
 // ---------- пользователи
@@ -276,6 +292,87 @@ $('pwForm').onsubmit = async (e) => {
   if (error) { toast('Не удалось: ' + error.message); return; }
   $('pwDlg').close(); toast('Пароль сброшен. Старые входы завершены.');
 };
+
+// ---------- обратная связь (диалоги)
+let fbRows = [], fbCur = null, fbFile = null;
+const fbAErr = (t) => toast(t);
+async function loadFb() {
+  fbRows = must(await sb.rpc('admin_fb_list'));
+  const unread = fbRows.filter((r) => r.admin_unread && r.status === 'open').length;
+  $('aFbBadge').textContent = unread ? String(unread) : '';
+  drawFb();
+}
+function drawFb() {
+  const f = $('fbAF').value;
+  const list = fbRows.filter((r) => f === 'all' || r.status === f);
+  $('fbABody').innerHTML = list.length ? list.map((r) => `<tr data-id="${r.id}" style="cursor:pointer;${fbCur && fbCur.id === r.id ? 'background:var(--card)' : ''}">
+    <td><b style="font-weight:500">${r.admin_unread && r.status === 'open' ? '● ' : ''}${esc(r.title)}</b><small>${esc(r.email || '—')}</small><small>${fmtDT(r.updated_at)} · сообщений ${r.messages}${r.status === 'resolved' ? ' · решено' : ''}</small></td></tr>`).join('')
+    : '<tr><td class="empty">Диалогов нет.</td></tr>';
+  $('fbABody').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => openFb(tr.dataset.id));
+}
+async function openFb(id) {
+  fbCur = must(await sb.rpc('admin_fb_thread', { p_thread: id }));
+  const r = fbRows.find((x) => x.id === id); if (r) r.admin_unread = false;
+  $('fbAHead').innerHTML = `<b style="font-size:17px;font-weight:500">${esc(fbCur.title)}</b><div>${esc(fbCur.email || '')} · ${fbCur.status === 'resolved' ? '<span class="tag ok">решено</span>' : '<span class="tag warn">открыто</span>'}</div>`;
+  $('fbAForm').hidden = false;
+  $('fbAStatus').textContent = fbCur.status === 'resolved' ? 'Вернуть в работу' : 'Отметить решённым';
+  const box = $('fbAMsgs'); box.innerHTML = '';
+  for (const m of fbCur.messages) {
+    const d = document.createElement('div');
+    d.style.cssText = 'max-width:82%;padding:10px 14px;border:1px solid var(--b2);white-space:pre-wrap;align-self:' + (m.author === 'admin' ? 'flex-end' : 'flex-start') + ';' + (m.author === 'admin' ? 'border-color:var(--t)' : '');
+    d.innerHTML = `<div class="hint" style="font-size:12px;margin-bottom:6px">${m.author === 'admin' ? 'Вы' : 'Пользователь'} · ${fmtDT(m.created_at)}</div>`;
+    const t = document.createElement('div'); t.textContent = m.body || ''; d.appendChild(t);
+    if (m.image_path) {
+      const img = document.createElement('img'); img.alt = 'скриншот'; img.style.cssText = 'max-width:100%;max-height:360px;display:block;margin-top:8px;cursor:zoom-in';
+      img.onclick = async () => { const { data } = await sb.storage.from('feedback').createSignedUrl(m.image_path, 600); if (data) window.open(data.signedUrl, '_blank'); };
+      sb.storage.from('feedback').createSignedUrl(m.image_path, 3600).then(({ data }) => { if (data) img.src = data.signedUrl; else img.alt = 'нет доступа к файлу'; });
+      d.appendChild(img);
+    }
+    box.appendChild(d);
+  }
+  box.scrollTop = box.scrollHeight;
+  drawFb();
+  loadFbBadgeOnly();
+}
+async function loadFbBadgeOnly() {
+  const rows = (await sb.rpc('admin_fb_list')).data || [];
+  $('aFbBadge').textContent = rows.filter((r) => r.admin_unread && r.status === 'open').length || '';
+}
+function setFbFile(f) {
+  if (!f) { fbFile = null; $('fbAAtt').textContent = ''; return; }
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(f.type)) return fbAErr('Можно PNG, JPEG или WebP');
+  if (f.size > 5 * 1024 * 1024) return fbAErr('Файл больше 5 МБ');
+  fbFile = f; $('fbAAtt').textContent = 'Скриншот: ' + (f.name || 'из буфера');
+}
+$('fbAAttach').onclick = () => $('fbAFile').click();
+$('fbAFile').onchange = () => setFbFile($('fbAFile').files[0]);
+$('fbAText').addEventListener('paste', (e) => { const it = [...(e.clipboardData?.items || [])].find((i) => i.kind === 'file' && i.type.startsWith('image/')); if (it) { e.preventDefault(); setFbFile(it.getAsFile()); } });
+$('fbASend').onclick = async () => {
+  const text = $('fbAText').value.trim();
+  if (!fbCur || (!text && !fbFile)) return fbAErr('Напишите ответ или прикрепите скриншот');
+  $('fbASend').disabled = true;
+  try {
+    let path = null;
+    if (fbFile) {
+      const ext = fbFile.type === 'image/png' ? 'png' : fbFile.type === 'image/webp' ? 'webp' : 'jpg';
+      path = `${fbCur.user_id}/reply-${crypto.randomUUID()}.${ext}`;
+      const { error } = await sb.storage.from('feedback').upload(path, fbFile, { contentType: fbFile.type });
+      if (error) throw error;
+    }
+    must(await sb.rpc('admin_fb_reply', { p_thread: fbCur.id, p_body: text, p_image: path }));
+    $('fbAText').value = ''; setFbFile(null);
+    await openFb(fbCur.id);
+  } catch (e) { fbAErr('Не удалось: ' + (e.message || e)); }
+  finally { $('fbASend').disabled = false; }
+};
+$('fbAStatus').onclick = async () => {
+  if (!fbCur) return;
+  const next = fbCur.status === 'resolved' ? 'open' : 'resolved';
+  must(await sb.rpc('admin_fb_status', { p_thread: fbCur.id, p_status: next }));
+  toast(next === 'resolved' ? 'Отмечено решённым. Диалог остаётся в «решённых».' : 'Диалог снова открыт');
+  await loadFb(); await openFb(fbCur.id);
+};
+$('fbAF').onchange = drawFb; $('fbAR').onclick = loadFb;
 
 // ---------- статистика
 async function loadStats() {
