@@ -83,8 +83,13 @@ export function nextWait(cfg, hist, runtime, now, exclude = new Set()) {
 export function dueExchange(cfg, partner, hist, now, pending = 0, { ignoreDaily = false, ignorePauses = false } = {}) {
   const s = cfg.settings;
   const host = hostOf(partner.url);
+  // обмены считаем отдельно для каждого «нашего форума»: реклама форума А у партнёра не мешает рекламе форума Б
+  const ourHost = hostOf((cfg.exchange && cfg.exchange.our && cfg.exchange.our.url) || '');
+  const ourOf = (e) => e.ourHost || (e.ourPostUrl ? hostOf(e.ourPostUrl) : '');
+  const sameOur = (e) => { const o = ourOf(e); return !o || !ourHost || o === ourHost; };
+  const ex = hist.filter((e) => e.kind === 'exchange' && sameOur(e));
   // история партнёра — по адресу форума, а не по ID записи: удаление и повторное добавление партнёра ничего не сбрасывает
-  const mine = hist.filter((e) => e.kind === 'exchange' && (e.jobId === partner.id || (host && e.host === host)));
+  const mine = ex.filter((e) => e.jobId === partner.id || (host && e.host === host));
   const lastOk = mine.reduce((m, e) => (e.status === 'ok' && e.ts > m ? e.ts : m), 0);
   // интервал повтора задаёт только админ в кабинете (0 = без интервала, действует только «раз в сутки на форум»)
   const days = Math.max(0, Number(s.exchangeRepeatDays) || 0);
@@ -97,8 +102,8 @@ export function dueExchange(cfg, partner, hist, now, pending = 0, { ignoreDaily 
   }
   const d0 = dayStart(now, s.timezone);
   // на форуме, где сегодня уже была наша реклама (любой партнёр с этим адресом), второй раз за день не рекламируем
-  if (hist.some((e) => e.kind === 'exchange' && e.status === 'ok' && e.ts >= d0 && e.host === host)) return 'сегодня здесь уже была реклама';
-  const today = hist.filter((e) => e.kind === 'exchange' && e.status === 'ok' && e.ts >= d0).length;
+  if (ex.some((e) => e.status === 'ok' && e.ts >= d0 && e.host === host)) return 'сегодня здесь уже была реклама';
+  const today = ex.filter((e) => e.status === 'ok' && e.ts >= d0).length;
   if (!ignoreDaily && s.maxExchangesPerDay > 0 && today + pending >= s.maxExchangesPerDay) return 'дневной лимит обменов';
   return null;
 }

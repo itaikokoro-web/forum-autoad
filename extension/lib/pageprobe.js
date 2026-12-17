@@ -407,3 +407,50 @@ export async function captureCopyButtons(a) {
   // скрипт мог дописать ссылку «[url=…]Взаимная реклама[/url]» на пост — для нашей темы она не нужна
   return got.map((t) => t.replace(/\n*\[url=[^\]]*\](взаимная\s+реклама|ваша\s+реклама)\[\/url\]\s*$/i, '').trim()).filter((t) => /\[url|\[img/i.test(t));
 }
+
+// Форма ответа для отправки без вкладки: адрес, способ, все поля (включая скрытые служебные), имя поля сообщения
+// и кнопка отправки. Капчу здесь считаем по наличию элемента: увидеть её без вкладки нельзя — тогда отправляем во вкладке.
+export function formExtract(a) {
+  const cands = [...document.querySelectorAll(a.messageSel)];
+  const ta = cands.find((el) => el.form && el.form.querySelector('input[type=submit], button[type=submit], button:not([type])')) || cands[0];
+  const errors = [...document.querySelectorAll(a.errorSel)].map((e) => (e.textContent || '').trim()).filter(Boolean).join(' | ').slice(0, 500);
+  const captcha = !!document.querySelector(a.captchaSel) || !!document.querySelector('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"], [class*="captcha" i], [id*="captcha" i], input[name*="captcha" i]');
+  if (!ta) return { found: false, captcha, errors, title: document.title, bodyText: (document.body ? document.body.textContent : '').replace(/\s+/g, ' ').slice(0, 600) };
+  const form = ta.form || ta.closest('form');
+  if (!form) return { found: false, captcha, errors, noForm: true };
+  const fields = [];
+  for (const el of form.querySelectorAll('input, select, textarea')) {
+    if (!el.name || el.disabled) continue;
+    const type = (el.type || '').toLowerCase();
+    if (el === ta || (el.tagName === 'TEXTAREA' && el.name === ta.name)) continue;
+    if (['submit', 'button', 'image', 'reset', 'file'].includes(type)) continue;
+    if ((type === 'checkbox' || type === 'radio') && !el.checked) continue;
+    if (el.tagName === 'SELECT') { const o = el.querySelector('option[selected]') || el.querySelector('option'); if (o) fields.push([el.name, o.value ?? o.textContent]); continue; }
+    fields.push([el.name, el.tagName === 'TEXTAREA' ? el.textContent : (el.getAttribute('value') ?? (type === 'checkbox' || type === 'radio' ? 'on' : ''))]);
+  }
+  const subs = [...form.querySelectorAll('input[type=submit], button[type=submit], button:not([type])')]
+    .filter((x) => !/предпросм|preview|просмотр|черновик|draft/i.test((x.value || '') + ' ' + (x.textContent || '') + ' ' + (x.name || '')));
+  const sub = form.querySelector(a.submitSel) || subs.find((x) => /отправ|ответ|опубликов|submit|post|send|reply/i.test((x.value || '') + ' ' + (x.textContent || '') + ' ' + (x.name || ''))) || subs[0] || null;
+  const here = a.pageUrl || location.href;
+  const action = new URL(form.getAttribute('action') || here, here).href;
+  return { found: true, captcha, errors, action, method: (form.getAttribute('method') || 'get').toLowerCase(), enctype: form.getAttribute('enctype') || '',
+    acceptCharset: form.getAttribute('accept-charset') || '', msgName: ta.name, fields, submit: sub && sub.name ? [sub.name, sub.value || sub.textContent.trim()] : null,
+    hasLoginForm: !!document.querySelector(a.loginForm) };
+}
+
+// Заголовок открытой темы (h1 / заголовок страницы). Самодостаточная функция для chrome.scripting.
+export function topicTitleOnPage(arg) {
+  const q = (sel) => { const e = document.querySelector(sel); return e ? (e.textContent || '').replace(/\s+/g, ' ').trim() : ''; };
+  // rusff/mybb.ru: #pun-main h1 — название темы (#pun-title h1 — это название форума, его не берём)
+  const h = q('#pun-main h1 span') || q('#pun-main h1') || q('.navigation .active') || q('#topic-title') || q('h1.topic-title');
+  if (h) return h;
+  // запасной вариант: заголовок вкладки без названия самого форума
+  const sites = [q('#pun-title h1'), (document.querySelector('meta[property="og:site_name"]') || {}).content, (arg && arg.site) || ''].filter(Boolean);
+  if (!sites.length) return '';   // не знаем, где в заголовке название форума, — не гадаем
+  let t = document.title || '';
+  const orig = t;
+  for (const s of sites) t = t.split(s).join(' ');
+  if (t === orig) return '';   // название форума в заголовке не нашлось — не гадаем
+  t = t.replace(/^[\s\-–—|»«:]+|[\s\-–—|»«:]+$/g, '').trim();
+  return t;
+}

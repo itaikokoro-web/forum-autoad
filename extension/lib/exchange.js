@@ -2,7 +2,8 @@
 // затем размещает нашу рекламу у партнёра со ссылкой на то, где стоит его реклама.
 import { ENGINES, CAPTCHA_SEL } from './engines.js';
 import { DEFAULT_CONFIG } from './store.js';
-import { captureCopyButtons, topicIdOnPage, detectEngine, findCreds, findPrButton, clickPrButton, probeSession, fillLogin, submitLogin, readLoginResult, collectLinks, readCodeBlocks } from './pageprobe.js';
+import { topicTitleOnPage, captureCopyButtons, topicIdOnPage, detectEngine, findCreds, findPrButton, clickPrButton, probeSession, fillLogin, submitLogin, readLoginResult, collectLinks, readCodeBlocks } from './pageprobe.js';
+import { FetchPage } from './fetchpage.js';
 import { Tabber, openReply, sendReply, sleep, notify, navPromise, unblockTab } from './runner.js';
 import { getRuntime, patchRuntime } from './store.js';
 import { render } from './spintax.js';
@@ -310,22 +311,6 @@ async function discover(t, partner, eng, log) {
   return { items: out.slice(0, 6), frozen: !!st.frozen, empty: !!st.empty, maint: !!st.maint };
 }
 
-// Заголовок открытой темы (h1 / заголовок страницы). Самодостаточная функция для chrome.scripting.
-function topicTitleOnPage(arg) {
-  const q = (sel) => { const e = document.querySelector(sel); return e ? (e.textContent || '').replace(/\s+/g, ' ').trim() : ''; };
-  // rusff/mybb.ru: #pun-main h1 — название темы (#pun-title h1 — это название форума, его не берём)
-  const h = q('#pun-main h1 span') || q('#pun-main h1') || q('.navigation .active') || q('#topic-title') || q('h1.topic-title');
-  if (h) return h;
-  // запасной вариант: заголовок вкладки без названия самого форума
-  const sites = [q('#pun-title h1'), (document.querySelector('meta[property="og:site_name"]') || {}).content, (arg && arg.site) || ''].filter(Boolean);
-  if (!sites.length) return '';   // не знаем, где в заголовке название форума, — не гадаем
-  let t = document.title || '';
-  const orig = t;
-  for (const s of sites) t = t.split(s).join(' ');
-  if (t === orig) return '';   // название форума в заголовке не нашлось — не гадаем
-  t = t.replace(/^[\s\-–—|»«:]+|[\s\-–—|»«:]+$/g, '').trim();
-  return t;
-}
 const partnerTopicError = (title, url) => `тема «${title}» — партнёрская, а не рекламная (${url}). В партнёрских темах бот рекламу не публикует — форум пропускается`;
 
 // Код принадлежит этому форуму: в нём его адрес или тот же «ник» на другом домене (wildcross.rusff.me ↔ wildcross.ru)
@@ -337,7 +322,18 @@ function ownsCode(b, partner, d) {
 }
 
 // Код рекламы партнёра: берём блок «Код:» из первого сообщения темы прямо со страницы (цитировать ничего не нужно).
-async function readPartnerAd(t, partner, eng, threadUrl) {
+// Сначала читаем тему без вкладки; если не вышло (форум требует скриптов, защита от ботов и т. п.) — во вкладке
+async function readPartnerAd(t, partner, eng, threadUrl, cfg) {
+  if (cfg && cfg.settings.fastSend !== false) {
+    try {
+      const fp = new FetchPage(cfg.settings.navTimeoutSec * 1000);
+      const r = await readPartnerAdOn(fp, partner, eng, threadUrl);
+      if (!r.error || r.partnerTopic) return r;
+    } catch { /* читаем во вкладке */ }
+  }
+  return readPartnerAdOn(t, partner, eng, threadUrl);
+}
+async function readPartnerAdOn(t, partner, eng, threadUrl) {
   await t.open(threadUrl);
   let r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock });
   if (!r.blocks.length) { await sleep(1500); r = await t.run(readCodeBlocks, { firstPostSel: eng.firstPost, codeSel: eng.codeBlock }); }   // страница могла дорисоваться
@@ -421,11 +417,11 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
           partnerAd = c.text; if (c.title) extra.partnerTitle = c.title;
           await log(`    беру запомненный код рекламы (скопирован ${Math.max(1, Math.round((Date.now() - c.ts) / 60000))} мин назад), страницу не загружаю.`);
         } else {
-          let r = await readPartnerAd(tp, partner, ePar, threadUrl);
+          let r = await readPartnerAd(tp, partner, ePar, threadUrl, cfg);
           if (r.error) {   // возможно, раздел виден только после входа
             const la = await ensureLogin(tp, partner, ePar, cfg, log, { pages: [threadUrl] });
             if (la) return { ...la, extra };
-            r = await readPartnerAd(tp, partner, ePar, threadUrl);
+            r = await readPartnerAd(tp, partner, ePar, threadUrl, cfg);
           }
           if (r.error) return { status: 'error', error: r.error, extra };
           partnerAd = r.text; if (r.title) extra.partnerTitle = r.title;

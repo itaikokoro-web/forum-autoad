@@ -1,5 +1,6 @@
 import { ENGINES, CAPTCHA_SEL, engineFor } from './engines.js';
-import { probeThread, fillForm, clickSubmit, analyzeResult, readFill, syncEditors, messageLength } from './pageprobe.js';
+import { probeThread, fillForm, clickSubmit, analyzeResult, readFill, syncEditors, messageLength, formExtract } from './pageprobe.js';
+import { FetchPage, formBody } from './fetchpage.js';
 
 // Chrome иногда не даёт менять вкладки, пока вы перетаскиваете вкладку мышью: повторяем через полсекунды
 export async function tabsRetry(fn) {
@@ -208,6 +209,17 @@ export async function openReply(t, { base, eng, threadUrl, label, cfg, who, ensu
   const m = threadUrl.match(eng.tidRe);
   if (!m) return { status: 'error', error: `не смог вытащить id темы из ${threadUrl}` };
   const replyUrl = eng.replyUrl(base, m[1]);
+  if (cfg && cfg.settings.fastSend !== false) {   // сначала пробуем без вкладки; не вышло — как раньше, во вкладке
+    try {
+      const fp = new FetchPage(cfg.settings.navTimeoutSec * 1000);
+      await fp.request(replyUrl, { referer: threadUrl });
+      const sess = (who && good) ? await fp.run(probeSession, probeArgs) : null; const okSession = !sess || good(sess);
+      if (okSession && fp.status < 400) {
+        const f = await fp.run(formExtract, { messageSel: eng.message, errorSel: eng.errorBox, captchaSel: CAPTCHA_SEL, loginForm: eng.loginForm, submitSel: eng.submit });
+        if (f.found && !f.captcha && f.method === 'post') return { status: 'ready', fast: true, replyUrl, form: f, charset: /1251/i.test(f.acceptCharset) ? 'windows-1251' : fp.charset, openedAt: Date.now() };
+      }
+    } catch { /* быстрый путь не сработал — откроем вкладку */ }
+  }
   await t.open(replyUrl);
   if (who && ensure) {
     const s = await t.run(probeSession, probeArgs);
@@ -250,7 +262,37 @@ async function fillMessage(t, eng, text, mode) {
   return f;
 }
 
+// Отправка без вкладки: тот же запрос, что делает форма. Если форум не принял (капча, пустое сообщение, проверка
+// источника, форма показана снова) — ничего не опубликовано, и мы спокойно повторяем во вкладке.
+async function fastSend(t, ready, opts) {
+  const { eng, text, cfg, dry, log, label, reopen } = opts;
+  if (reopen && Date.now() - ready.openedAt > 120000) { const r = await reopen(); if (r.status !== 'ready') return r; ready = r; if (!ready.fast) return sendReply(t, ready, opts); }
+  if (dry) return { status: 'dry_run' };
+  const f = ready.form;
+  const fields = [...f.fields, [f.msgName, text], ...(f.submit ? [f.submit] : [])];
+  const { body, type } = formBody(fields, f.enctype, ready.charset);
+  const fp = new FetchPage(cfg.settings.navTimeoutSec * 1000);
+  try { await fp.request(f.action, { method: 'POST', body, headers: { 'Content-Type': type }, referer: ready.replyUrl }); }
+  catch (e) { return { status: 'error', error: 'форум не ответил на отправку вовремя — проверьте тему вручную, сообщение могло опубликоваться' }; }
+  const res = await fp.run(analyzeResult, { messageSel: eng.message, errorSel: eng.errorBox, captchaSel: CAPTCHA_SEL }).catch(() => null);
+  if (!res) return { status: 'error', error: 'не удалось разобрать ответ форума после отправки — проверьте тему вручную' };
+  res.url = fp.url;
+  const c = classify(res, eng);
+  const notPosted = c.status === 'captcha' || (c.status === 'error' && (res.hasMessage || EMPTY_MSG.test((res.error || '') + ' ' + (res.main || '')) || /referr?er|источник|доступ запрещ/i.test(res.error || '')));
+  if (!notPosted) { if (c.status === 'ok' && log) await log(`    отправлено без открытия вкладки`); return c; }
+  if (log) await log(`    «${label}»: без вкладки не получилось (${(res.error || c.error || c.status).slice(0, 90)}) — отправляю через вкладку.`, 'warn');
+  await t.open(ready.replyUrl);
+  return sendReplyTab(t, { replyUrl: ready.replyUrl, openedAt: Date.now() }, { ...opts, reopen: null });
+}
+
 export async function sendReply(t, ready, opts) {
+  if (ready.fast) return fastSend(t, ready, opts);
+  return sendReplyTab(t, ready, opts);
+}
+async function sendReplyTab(t, ready, opts0) {
+  // во вкладке повторное открытие формы тоже должно идти во вкладке
+  const reopen = opts0.reopen ? async () => { const r = await opts0.reopen(); if (r.fast) { await t.open(r.replyUrl); return { status: 'ready', replyUrl: r.replyUrl, openedAt: Date.now() }; } return r; } : null;
+  const opts = { ...opts0, reopen };
   const r1 = await sendReplyOnce(t, ready, opts, 'set');
   if (opts.dry || r1.status !== 'error' || !EMPTY_MSG.test((r1.error || '') + ' ' + (r1.page || ''))) return r1;
   // форум не увидел текст (визуальный редактор или скрипт формы): открываем форму заново и «печатаем» текст
