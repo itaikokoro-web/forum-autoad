@@ -551,12 +551,14 @@ async function renderCloud() {
   renderNews(false);
 }
 // ---------- вкладка «Что нового?»
+let newsTok = 0;
 async function renderNews(open) {
+  const tok = ++newsTok;
   const rt = await getRuntime(); const c = rt.cloud || {};
   const seen = new Set(rt.cloudSeen || []);
   const list = c.announcements || [];
   const unseen = list.filter((a) => !seen.has(a.id)).length;
-  $('newsBadge').textContent = unseen ? String(unseen) : '';
+  if (tok === newsTok && !open) $('newsBadge').textContent = unseen ? String(unseen) : '';
   if (!open) return;
   const box = $('newsList'); box.innerHTML = '';
   $('newsCnt').textContent = list.length ? `Всего: ${list.length}` : '';
@@ -573,7 +575,7 @@ async function renderNews(open) {
   }
   // открыли вкладку: всё показанное считаем прочитанным (подсветка остаётся до перерисовки)
   await patchRuntime({ cloudSeen: [...new Set([...(rt.cloudSeen || []), ...list.map((a) => a.id)])].slice(-300) });
-  $('newsBadge').textContent = '';
+  if (tok === newsTok) $('newsBadge').textContent = '';
 }
 $('newsAll').onclick = async () => { const r = await getRuntime(); const ids = ((r.cloud || {}).announcements || []).map((a) => a.id); await patchRuntime({ cloudSeen: [...new Set([...(r.cloudSeen || []), ...ids])].slice(-300) }); renderNews(true); };
 
@@ -617,7 +619,8 @@ async function fbSignedUrl(path) {
 async function fbLoadList() {
   fb.threads = await fbRpc('fb_list', {});
   const unread = fb.threads.filter((t) => t.user_unread).length;
-  $('fbBadge').textContent = unread ? String(unread) : '';
+  const tabOpen = $('s-fb').classList.contains('on');
+  $('fbBadge').textContent = (!tabOpen && unread) ? String(unread) : '';
   fbDrawList();
 }
 function fbDrawList() {
@@ -658,6 +661,7 @@ async function fbRenderThread() {
 }
 async function fbOpenTab() {
   if (!(await accountInfo())) return;
+  $('fbBadge').textContent = '';
   try { await fbLoadList(); if (fb.cur) await fbOpen(fb.cur.id); else fbRenderThread(); } catch (e) { fbErr(String(e.message || e)); }
 }
 function fbSetFile(f) {
@@ -697,6 +701,7 @@ $('fbSend').onclick = async () => {
   finally { $('fbSend').disabled = false; }
 };
 setInterval(() => { if ($('s-fb').classList.contains('on')) fbOpenTab(); }, 30000);
+setInterval(async () => { if (!$('s-fb').classList.contains('on') && await accountInfo()) fbLoadList().catch(() => {}); }, 60000);
 
 $('accCopy').onclick = async () => { try { await navigator.clipboard.writeText($('accId').textContent); $('accCopy').textContent = 'Скопировано'; setTimeout(() => ($('accCopy').textContent = 'Скопировать'), 1500); } catch {} };
 chrome.storage.onChanged.addListener((ch) => { if (ch.runtime && JSON.stringify((ch.runtime.newValue || {}).cloud) !== JSON.stringify((ch.runtime.oldValue || {}).cloud)) renderCloud(); });
