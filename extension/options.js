@@ -209,7 +209,7 @@ function renderJobs() {
     tr.children[0].querySelector('.hint').textContent = j.nick ? `ник: ${j.nick}` : 'ник не указан';
     tr.children[1].textContent = j.thread;
     tr.children[2].textContent = j.template;
-    tr.children[3].textContent = j.every;
+    tr.children[3].textContent = '—';
     const act = tr.querySelector('.row-actions');
     const mk = (t, fn, cls) => { const b = document.createElement('button'); b.textContent = t; if (cls) b.className = cls; b.onclick = fn; act.appendChild(b); };
     mk('Проба', () => { send({ type: 'runJob', jobId: j.id, dry: true }); goLog(); });
@@ -236,7 +236,6 @@ function openDialog(job) {
   $('fUrl').value = job?.url || '';
   $('fEngine').value = job?.engine || 'rusff';
   $('fNick').value = job?.nick || '';
-  $('fEvery').value = job?.every || 72;
   $('fOver').value = job?.overrides ? JSON.stringify(job.overrides) : '';
   fillTplSelect(null, job?.template);
   $('dlg').showModal();
@@ -261,7 +260,7 @@ $('jobForm').addEventListener('submit', (e) => {
   if (!/^https?:\/\//.test(thread) || !/^https?:\/\//.test(url)) { alert('Ссылки должны начинаться с http:// или https://'); e.preventDefault(); return; }
   let overrides = null;
   if ($('fOver').value.trim()) { try { overrides = JSON.parse($('fOver').value); } catch { alert('Свои селекторы: неверный JSON'); e.preventDefault(); return; } }
-  const every = Math.max(1, Number($('fEvery').value) || 72);
+  const every = 0;
   const job = { id: editId || uid(), forum: $('fForum').value.trim() || hostOf(url), url, engine: $('fEngine').value,
     nick: $('fNick').value.trim(), thread, template: $('fTpl').value, every, ...(overrides ? { overrides } : {}) };
   if (editId) cfg.jobs = cfg.jobs.map((j) => (j.id === editId ? job : j)); else cfg.jobs.push(job);
@@ -349,7 +348,7 @@ $('autoUpdate').onchange = () => { cfg.settings.autoUpdate = $('autoUpdate').che
 getRuntime().then((r) => showUpd(r.update));
 
 // ---------- настройки
-const NUM = ['maxPerDay', 'maxPerForum', 'delayForumMin', 'delayForumMax', 'maxExchangesPerDay', 'failurePauseHours', 'navTimeoutSec', 'ourPauseMin', 'ourPauseMax'];
+const NUM = ['delayForumMin', 'delayForumMax', 'failurePauseHours', 'navTimeoutSec', 'ourPauseMin', 'ourPauseMax'];
 const NUM0 = ['prefetch', 'adCacheHours'];
 function renderSettings() {
   const s = cfg.settings;
@@ -357,7 +356,7 @@ function renderSettings() {
   for (const k of NUM) $(k).value = s[k];
   for (const k of NUM0) $(k).value = s[k] ?? 0;
   $('timezone').value = s.timezone; $('captchaMode').value = s.captchaMode;
-  $('skipIfLastOwn').checked = s.skipIfLastOwn; $('notify').checked = s.notify; $('verifyNick').checked = s.verifyNick !== false; $('lightMode').checked = s.lightMode !== false; $('autoRemoveBad').checked = s.autoRemoveBad !== false;
+  $('notify').checked = s.notify; $('verifyNick').checked = s.verifyNick !== false; $('lightMode').checked = s.lightMode !== false; $('autoRemoveBad').checked = s.autoRemoveBad !== false;
   $('prLoginText').value = s.prLoginText || '';
   renderPaused();
 }
@@ -379,11 +378,11 @@ function readSettings() {
   if (s.delayForumMin > s.delayForumMax) [s.delayForumMin, s.delayForumMax] = [s.delayForumMax, s.delayForumMin];
   const tz = $('timezone').value.trim();
   try { new Intl.DateTimeFormat('ru', { timeZone: tz }); s.timezone = tz; } catch { alert('Часовой пояс пишется как Europe/Moscow, Europe/Chisinau и т.п.'); $('timezone').value = s.timezone; }
-  s.captchaMode = $('captchaMode').value; s.skipIfLastOwn = $('skipIfLastOwn').checked; s.notify = $('notify').checked; s.verifyNick = $('verifyNick').checked; s.autoRemoveBad = $('autoRemoveBad').checked; s.lightMode = $('lightMode').checked;
+  s.captchaMode = $('captchaMode').value; s.notify = $('notify').checked; s.verifyNick = $('verifyNick').checked; s.autoRemoveBad = $('autoRemoveBad').checked; s.lightMode = $('lightMode').checked;
   { const v = $('prLoginText').value.trim(); try { new RegExp(v); s.prLoginText = v; } catch { alert('Название кнопки PR-входа: некорректное выражение'); } }
   save();
 }
-['h0', 'h1', ...NUM, ...NUM0, 'timezone', 'captchaMode', 'skipIfLastOwn', 'notify', 'verifyNick', 'lightMode', 'autoRemoveBad', 'prLoginText'].forEach((id) => $(id).addEventListener('change', readSettings));
+['h0', 'h1', ...NUM, ...NUM0, 'timezone', 'captchaMode', 'notify', 'verifyNick', 'lightMode', 'autoRemoveBad', 'prLoginText'].forEach((id) => $(id).addEventListener('change', readSettings));
 $('export').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' }));

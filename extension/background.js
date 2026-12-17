@@ -420,7 +420,7 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
             const r = dry ? dueExchange(cfg, p, hist, now, 0, { ignoreDaily: count > 0, ignorePauses: true }) : (blocked ? 'на паузе (капча или антифлуд)' : dueExchange(cfg, p, hist, now, 0, { ignoreDaily: count > 0 }));
             if (r) by[r] = (by[r] || 0) + 1;
           }
-          const lim = cfg.settings.maxExchangesPerDay || 6;
+          const lim = cfg.settings.maxExchangesPerDay || 0;
           const line = Object.entries(by).map(([k, v]) => `${v} — ${k}`).join('; ');
           await addLog(`Обмены не запущены. Партнёров ${ps.length}: ${line || 'причина неясна'}.` + (by['дневной лимит обменов'] ? ` Лимит обменов в сутки сейчас ${lim}: поднимите его в «Ещё» → «Обмены с партнёрами».` : ''), 'warn');
         }

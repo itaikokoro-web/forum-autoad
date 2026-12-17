@@ -301,7 +301,6 @@
   </div>
   <div class="card"><b>Обмены с партнёрами</b>
    <div class="grid">
-    <div><label>Максимум обменов в сутки</label><input type="number" id="maxExchangesPerDay" min="1"></div>
     <div><label>Сколько ждать загрузки страницы (сек)</label><input type="number" id="navTimeoutSec" min="10"></div>
     <div><label>Пауза между публикациями на нашем форуме, от (сек)</label><input type="number" id="ourPauseMin" min="1"></div>
     <div><label>до (сек): потолок, если форум просит писать реже</label><input type="number" id="ourPauseMax" min="1"></div>
@@ -339,12 +338,9 @@
  <table><thead><tr><th>Время</th><th>Форум</th><th>Статус</th><th>Ссылка на пост / ошибка</th></tr></thead><tbody id="repBody"></tbody></table></div></details>
 <details class="card"><summary><b>Простые публикации (одна реклама в одну тему, без обмена)</b></summary><div id="s-jobs">
  <div class="grid">
-  <div><label>Максимум постов в сутки (всего)</label><input type="number" id="maxPerDay" min="1"></div>
-  <div><label>Максимум постов в сутки на один форум</label><input type="number" id="maxPerForum" min="1"></div>
   <div><label>Пауза между постами на одном форуме, от (сек)</label><input type="number" id="delayForumMin" min="5"></div>
   <div><label>до (сек)</label><input type="number" id="delayForumMax" min="5"></div>
  </div>
- <label class="chk"><input type="checkbox" id="skipIfLastOwn"> Не писать, если последним в теме уже стоит мой пост (нужен «Ник» в теме)</label>
  <p class="hint">Расширение работает в вашем Chrome: войдите на нужные форумы обычным образом, пароли здесь не нужны. Добавьте темы, где разрешена реклама.</p>
  <div class="bar"><button class="pri" id="addJob">+ Добавить тему</button>
   <button id="dryAll">Пробный прогон</button><button id="nowAll">Опубликовать сейчас</button><button id="stopAll">Стоп</button>
@@ -373,7 +369,7 @@
  <div class="two"><div><label>Название форума (для отчёта)</label><input id="fForum"></div><div><label>Адрес форума</label><input id="fUrl" placeholder="https://xxx.rusff.me"></div></div>
  <div class="two"><div><label>Движок</label><select id="fEngine"><option value="rusff">rusff.me</option><option value="mybbru">mybb.ru</option><option value="mybb">MyBB (классический)</option></select></div>
   <div><label>Ваш ник на этом форуме</label><input id="fNick" placeholder="Ваш ник"></div></div>
- <div class="two"><div><label>Шаблон текста</label><select id="fTpl"></select></div><div><label>Раз в N часов</label><input type="number" id="fEvery" min="1" step="1"></div></div>
+ <div class="two"><div><label>Шаблон текста</label><select id="fTpl"></select></div></div>
  <label>Свои селекторы (JSON, нужно только для нестандартных форумов)</label><input id="fOver" placeholder='{"message":"textarea#main-reply"}'>
  <div class="bar" style="justify-content:flex-end"><button type="button" id="fCancel">Отмена</button><button type="submit" class="pri" id="fOk">Сохранить</button></div>
 </form></dialog>
