@@ -22,7 +22,7 @@ label{display:block;margin:14px 0 2px;color:var(--mut);font:400 12.5px var(--san
 .side{border-right:1px solid var(--b);padding:34px 26px;display:flex;flex-direction:column;gap:30px;position:sticky;top:0;height:100vh}
 .brand b{display:block;font-weight:400;font-size:18px} .brand small{color:var(--mut)}
 nav{display:flex;flex-direction:column;gap:6px} nav button{border:0;text-align:left;padding:8px 0;color:var(--mut);font-size:15px}
-nav button.on{color:var(--t);font-weight:500} nav button:hover{color:var(--t)}
+nav button.on{color:var(--t);font-weight:500} nav button:hover{color:var(--t)} nav button{position:relative} nav em.nb{position:absolute;right:0;top:50%;transform:translateY(-50%);margin:0 !important;font-size:13px;font-weight:500;min-width:18px;text-align:right;pointer-events:none}
 .side-foot{margin-top:auto;font-size:13px;color:var(--mut)}
 main{padding:40px 48px;max-width:1280px}
 section{display:none} section.on{display:block}
@@ -62,7 +62,7 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
  <aside class="side">
   <div class="brand"><b>Автореклама</b><small>кабинет разработчика</small></div>
   <nav id="nav">
-   <button data-t="users" class="on">Пользователи</button><button data-t="accounts">Аккаунты</button><button data-t="fb">Обратная связь <em id="aFbBadge" style="font-style:normal;color:var(--bad);margin-left:4px"></em></button><button data-t="stats">Статистика</button>
+   <button data-t="users" class="on">Пользователи</button><button data-t="accounts">Аккаунты</button><button data-t="fb">Обратная связь <em id="aFbBadge" class="nb" style="font-style:normal;color:var(--bad)"></em></button><button data-t="stats">Статистика</button>
    <button data-t="cat">Каталог</button><button data-t="ann">Объявления</button><button data-t="set">Доступ и подписка</button>
   </nav>
   <div class="side-foot"><div id="who"></div><button class="sm" id="logout" style="margin-top:10px">Выйти</button></div>
