@@ -146,15 +146,95 @@
  .cban p{margin:0;flex:1;white-space:pre-wrap} .cban button{flex:none}
  .pfilter{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:6px 0 18px} .pfilter .gtabs{margin:0} .pfilter input{width:260px;margin-left:auto}
  .gtab em{font-style:normal;color:var(--mut);margin-left:4px;font-size:12px}
+
+.fab{position:fixed;right:28px;bottom:28px;width:58px;height:58px;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--t);color:var(--bg);border:0;box-shadow:0 6px 22px rgba(0,0,0,.18);z-index:40;cursor:pointer;transition:transform .15s}
+.fab[hidden]{display:none} .fab:hover{transform:scale(1.06)} .fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6}
+.fab em.nb{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;line-height:20px;padding:0 6px;border-radius:10px;background:var(--bad);color:#fff;font:500 12px var(--sans);font-style:normal} .fab em.nb:empty{display:none}
+.fbpop{position:fixed;right:28px;bottom:100px;width:420px;max-width:calc(100vw - 40px);height:min(640px,calc(100vh - 130px));display:flex;flex-direction:column;background:var(--card);border:1px solid var(--b2);box-shadow:0 12px 40px rgba(0,0,0,.18);z-index:41;padding:18px 20px 16px;gap:10px}
+.fbpop[hidden]{display:none}
+.fbpop-h{display:flex;align-items:baseline;gap:6px} .fbpop-h b{font:300 20px var(--sans);margin-right:auto}
+.fbpop .gtabs{margin:0}
+.fbpop-list{max-height:120px;overflow:auto;flex:none} .fbpop-list .fb-item{padding:8px 0} .fbpop-list .hint{margin:4px 0}
+.fbpop-head{font-size:13px}
+.fbpop .fb-msgs{flex:1;min-height:80px;max-height:none}
+.fbpop .fb-b{max-width:88%}
+.fbpop textarea{resize:none}
+.promo{margin-top:70px;padding-top:26px;border-top:1px solid var(--b)}
+.promo[hidden]{display:none}
+.promo-h{font:300 12px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin-bottom:16px}
+.promo-row{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+.promo-row a{display:block;line-height:0;border:1px solid var(--b);transition:border-color .2s,transform .2s} .promo-row a:hover{border-color:var(--b2);transform:translateY(-2px)}
+.promo-row img{display:block;max-height:100px;max-width:100%;height:auto}
+.promo-row a.txt{line-height:1.4;padding:14px 18px;font:300 15px var(--sans);color:var(--t);text-decoration:none}
+#s-more [data-sg]{display:none} #s-more [data-sg].show{display:block}
+#setTabs{margin-bottom:26px}
+
+/* ---- мягкий современный стиль ---- */
+.side{background:linear-gradient(170deg,#333a57 0%,#2f3d58 45%,#422c47 100%);border-right:0;color:#e6eef2;padding:40px 18px 26px 22px;gap:44px}
+.brand b{color:#fff;font:600 16px/1.2 var(--sans);letter-spacing:.18em}
+.brand small{color:#a9c7d1}
+nav{gap:4px}
+nav button{color:#c3d3dc;padding:11px 14px;border-radius:12px;font:500 15.5px/1.2 var(--sans);letter-spacing:.01em;background:transparent}
+nav button svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;opacity:.85}
+nav button::before{display:none}
+nav button:hover{color:#fff;background:rgba(136,186,200,.12)}
+nav button.on{color:#fff;font-weight:500;background:linear-gradient(135deg,rgba(136,186,200,.30),rgba(77,134,155,.22));box-shadow:inset 0 0 0 1px rgba(136,186,200,.25)}
+nav em.nb{background:#e58aa6 !important;color:#2c1d2f !important}
+.side-foot{color:#a9b9c6}
+.themes button{color:#a9b9c6;background:transparent;border-radius:8px;padding:4px 8px;border:0}
+.themes button:hover{color:#fff;background:rgba(255,255,255,.08)} .themes button.on{color:#fff;background:rgba(136,186,200,.22);border:0}
+.main{padding:44px 60px 100px 56px}
+.page-h h2{font-size:42px;font-weight:600;letter-spacing:0;color:var(--t)}
+.page-h p{font:400 15px/1.6 var(--sans);color:var(--mut)}
+.tiles{gap:16px;border-bottom:0;padding-bottom:0;margin-bottom:26px}
+.tile{background:var(--card);border:1px solid var(--b);border-radius:16px;box-shadow:var(--sh);padding:16px 22px;min-width:170px;align-items:center}
+.tile b{font:600 36px/1 var(--sans);color:var(--acc)}
+.tile span{font-size:13px;line-height:1.3}
+.tile.bad b{color:var(--bad)}
+.steps li::before{color:var(--acc);font-weight:600}
+.card>b:first-child{font:600 20px/1.2 var(--sans);letter-spacing:0}
+dialog{border:0;border-radius:20px;box-shadow:var(--sh2);padding:30px}
+dialog::backdrop{background:rgba(26,29,43,.45);backdrop-filter:blur(2px)}
+.gtabs{gap:6px;background:var(--bg2);padding:5px;border-radius:14px;display:inline-flex;max-width:100%}
+.gtab{border:0;border-radius:10px;padding:8px 16px;font:500 14.5px var(--sans);color:var(--mut);background:transparent}
+.gtab:hover{color:var(--t);border:0;background:rgba(77,134,155,.08)}
+.gtab.on{color:var(--t);background:var(--card);box-shadow:0 2px 8px rgba(51,58,87,.10);font-weight:500;border:0}
+.pcard,.fcard{border-radius:18px;box-shadow:var(--sh);border-color:var(--b)}
+.pcard:hover,.fcard:hover{border-color:var(--b2);box-shadow:var(--sh2)}
+.fcard.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--accS),var(--sh)}
+.av{border-radius:14px;border-color:var(--b);color:var(--acc) !important;background:var(--accS) !important;font-weight:600}
+.pact button{border-radius:8px} .pact button.pri{border-radius:10px;border:0}
+.chip{border-radius:99px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.flagtag{border-radius:99px}
+.empty{border-radius:18px;border-color:var(--b2);font:400 15px var(--sans)}
+.runbox{border-radius:18px;box-shadow:var(--sh);border-color:var(--b)}
+.runbar{border-radius:99px} .runbar i{background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.searchbox input{border:1px solid var(--b);border-radius:14px;font:500 22px var(--sans);padding:12px 40px 12px 40px}
+.searchbox svg{left:16px;stroke-width:1.8} .searchbox input{padding-left:46px} .searchbox button{right:10px}
+.steps{gap:8px 26px}
+.steps li{white-space:nowrap}
+.selbar{background:linear-gradient(135deg,#333a57,#422c47);color:#fff;border-radius:16px;box-shadow:var(--sh2)}
+.cban{border-radius:14px}
+.skipb{border-radius:14px}
+.fab{background:linear-gradient(135deg,#4d869b,#336063);color:#fff;box-shadow:0 8px 26px rgba(51,96,99,.4)}
+.fbpop{border:0;border-radius:20px;box-shadow:var(--sh2)}
+.fb-b{border-radius:14px;border-color:var(--b)}
+.fb-b.me{background:var(--accS);border-color:transparent}
+.promo{border-top:0;margin-top:56px;padding:22px 24px;background:var(--card);border:1px solid var(--b);border-radius:18px;box-shadow:var(--sh)}
+.promo-h{color:var(--acc);font-weight:600;letter-spacing:.14em}
+.promo-row a{border-radius:12px;overflow:hidden;border-color:var(--b)}
+.promo-row a.txt{font:500 15px var(--sans);background:var(--bg)}
+.promo-row a:hover{border-color:var(--acc)}
 </style></head><body><div class="app"><aside class="side">
  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg></div><div><b>Автореклама</b><small>взаимопиар для форумов</small></div></div>
- <nav id="nav"><button data-t="ex" class="on"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c.3-3.2 2.6-5 6-5s5.7 1.8 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3 0 5.6 1.5 6 5"/></svg>Партнёры</button><button data-t="cat"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Каталог форумов</button><button data-t="text"><svg viewBox="0 0 24 24"><path d="M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20zM14.5 7.5l3 3"/></svg>Текст рекламы</button><button data-t="log"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>Журнал</button><button data-t="news"><svg viewBox="0 0 24 24"><path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3V5z"/><path d="M8 9h7M8 12h7M8 15h4"/></svg>Что нового? <em id="newsBadge" class="nb" style="font-style:normal"></em></button><button data-t="fb" id="navFb" style="display:none"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Связь с разработчиком <em id="fbBadge" class="nb" style="font-style:normal"></em></button><button data-t="more"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Ещё</button></nav>
+ <nav id="nav"><button data-t="ex" class="on"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c.3-3.2 2.6-5 6-5s5.7 1.8 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3 0 5.6 1.5 6 5"/></svg>Взаимный PR</button><button data-t="cat"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Каталог форумов</button><button data-t="text"><svg viewBox="0 0 24 24"><path d="M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20zM14.5 7.5l3 3"/></svg>Текст рекламы</button><button data-t="log"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>Журнал</button><button data-t="news"><svg viewBox="0 0 24 24"><path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3V5z"/><path d="M8 9h7M8 12h7M8 15h4"/></svg>Что нового? <em id="newsBadge" class="nb" style="font-style:normal"></em></button><button data-t="more"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Настройки</button></nav>
  <div class="side-foot"><div class="themes" aria-label="Тема оформления"><button data-theme-set="light">светлая</button><button data-theme-set="dark">тёмная</button><button data-theme-set="auto">авто</button></div><div id="ver"></div></div></aside>
 <main class="main">
 <div id="cloudBanners"></div>
 
 <section id="s-ex" class="on">
- <div class="page-h"><div><h2>Партнёры</h2><p>PR-аккаунт заходит на форум партнёра, забирает его рекламу, размещает у вас, а вашу — у него.</p></div></div>
+ <div class="page-h"><div><h2>Взаимный PR</h2><p>PR-аккаунт заходит на форум партнёра, забирает его рекламу, размещает у вас, а вашу — у него.</p></div></div>
  <div class="tiles"><div class="tile"><b id="tPartners">0</b><span>партнёров</span></div><div class="tile"><b id="tTotal">0</b><span>обменов всего</span></div><div class="tile"><b id="tToday">0</b><span>обменов сегодня</span></div><div class="tile" id="tFailedTile"><b id="tFailed">0</b><span>требуют внимания</span></div></div>
  <ol class="steps"><li>Заполните «Наш форум»</li><li>Добавьте партнёров или выберите в каталоге</li><li>«Пробный прогон», потом «Сделать обмены»</li><li>Красная плашка у партнёра подскажет, что исправить</li></ol>
  <div class="card"><b>Наш форум</b>
@@ -164,11 +244,10 @@
    <div><label>Пароль PR-аккаунта (необязательно: нужен, чтобы бот сам входил)</label><input id="oPass" type="password" autocomplete="new-password"></div>
    <div><label>Наша тема рекламы (куда размещаем чужую рекламу)</label><input id="oThread" placeholder="https://наш.rusff.me/viewtopic.php?id=…"></div>
   </div>
-  <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Дополнительно: название, движок, шаблон рекламы, текст сообщения партнёру</summary>
+  <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Дополнительно: название, шаблон рекламы, текст сообщения партнёру</summary>
   <div class="grid">
    <div><label>Название нашего форума</label><input id="oName"></div>
    <div><label>Название кнопки PR-входа у нас (если бот её не находит)</label><input id="oBtn"></div>
-   <div><label>Движок</label><select id="oEngine"><option value="rusff">rusff.me</option><option value="mybbru">mybb.ru</option><option value="mybb">MyBB (классический)</option></select></div>
    <div><label>Шаблон НАШЕЙ рекламы (вкладка «Текст рекламы»)</label><select id="oTpl"></select></div>
   </div>
   <label>Сообщение для партнёра. Можно использовать: {{our_ad}} — наша реклама, {{partner_ad_link}} — где стоит их реклама у нас, {{partner_name}}</label>
@@ -253,26 +332,15 @@
 .fb-b img{max-width:100%;max-height:300px;display:block;margin-top:8px;cursor:zoom-in}
 #fbText{width:100%}
 </style>
-<section id="s-fb"><div class="page-h"><div><h2>Связь с разработчиком</h2><p>Опишите баг или вопрос. Скриншот можно прикрепить кнопкой или вставить из буфера (Ctrl+V). Диалог не пропадает, пока разработчик не отметит его решённым.</p></div></div>
- <div class="fb-wrap">
-  <div class="fb-side"><button id="fbNew" class="pri">Новый вопрос</button>
-   <div class="gtabs" id="fbFilter"><button class="gtab on" data-f="open">Открытые</button><button class="gtab" data-f="resolved">Решённые</button></div>
-   <div id="fbList"></div></div>
-  <div class="fb-main">
-   <div id="fbHead" class="hint" style="margin-bottom:10px"></div>
-   <div class="fb-msgs" id="fbMsgs"></div>
-   <div id="fbCompose" style="margin-top:14px"><textarea id="fbText" rows="3" placeholder="Что случилось? Что делали перед этим? Скриншот: Ctrl+V прямо сюда"></textarea>
-    <div class="bar"><input type="file" id="fbFile" accept="image/png,image/jpeg,image/webp" hidden><button id="fbAttach">Прикрепить скриншот</button><span class="hint" id="fbAtt"></span><button class="pri" id="fbSend" style="margin-left:auto">Отправить</button></div>
-    <div id="fbMsg" class="hint"></div></div>
-  </div></div>
-</section>
+
 <section id="s-news"><div class="page-h"><div><h2>Что нового?</h2><p>Обновления расширения и важные сообщения от разработчика.</p></div></div>
   <div class="bar"><button id="newsAll">Отметить всё прочитанным</button><span class="hint" id="newsCnt"></span></div>
   <div id="newsList"></div>
 </section>
 <section id="s-more">
-  <div class="page-h"><div><h2>Ещё</h2><p>Настройки бота: когда и как он работает, что делать с капчей и паузами, резервная копия.</p></div></div>
-  <div class="card" id="accCard"><b>Аккаунт</b>
+  <div class="page-h"><div><h2>Настройки</h2><p>Аккаунт, обновления, работа бота, капча и паузы, резервная копия.</p></div></div>
+  <div class="gtabs" id="setTabs"><button class="gtab on" data-st="acc">Аккаунт и обновления</button><button class="gtab" data-st="work">Работа бота</button><button class="gtab" data-st="cap">Капча и паузы</button><button class="gtab" data-st="data">Данные и замер</button></div>
+  <div class="card" id="accCard" data-sg="acc"><b>Аккаунт</b>
    <div style="margin:10px 0 6px;font:300 16px var(--sans)">ID: <b id="accId" style="user-select:all">—</b> <button id="accCopy" style="margin-left:8px">Скопировать</button></div>
    <div id="accInfo" class="hint"></div>
    <div id="authOut" style="margin-top:14px">
@@ -287,19 +355,27 @@
      <div id="authMsg2" class="hint" style="margin-top:8px"></div>
    </div>
   </div>
-  <div class="card" id="updCard"><b>Обновления</b>
+  <div class="card" id="updCard" data-sg="acc"><b>Обновления</b>
    <p class="hint">Новые версии выходят на GitHub. Расширение может ставить их само, без скачивания и кнопки «Обновить» на странице расширений. Настройки, партнёры и история при обновлении сохраняются.</p>
    <div id="updOut" style="margin:10px 0 6px;font:300 16px var(--sans)">Версия <b id="updCur"></b></div>
    <div class="bar"><button id="updCheck">Проверить обновления</button><button id="updInstall" class="pri" style="display:none">Обновить сейчас</button>
     <label style="margin-left:14px"><input type="checkbox" id="autoUpdate"> обновляться автоматически (при запуске браузера и раз в 6 часов)</label></div>
    <div id="updHelper" class="hint" style="margin-top:10px"></div>
   </div>
-  <div class="card" id="benchCard"><b>Замер скорости</b>
+  <div class="card" id="benchCard" data-sg="data"><b>Замер скорости</b>
    <p class="hint">Бот считает успешно отправленные рекламы (обмены и простые публикации, пробные не считаются) и засекает время, пока не наберётся нужное число.</p>
    <div class="bar"><label style="margin:0">Сколько реклам</label><input type="number" id="benchTarget" min="1" value="100" style="width:90px"><button class="pri" id="benchStart">Начать замер</button><button id="benchReset">Сбросить</button></div>
    <div id="benchOut"></div>
   </div>
-  <div class="card"><b>Обмены с партнёрами</b>
+  <div class="card" data-sg="work"><b>Когда работать</b>
+   <div class="grid">
+    <div><label>Писать только с (час)</label><input type="number" id="h0" min="0" max="23"></div>
+    <div><label>до (час)</label><input type="number" id="h1" min="0" max="24"></div>
+    <div style="grid-column:1/-1"><label>Часовой пояс (по нему считаются часы), например Europe/Chisinau</label><input id="timezone"></div>
+   </div>
+   <p class="hint">Расписание работает, пока открыт Chrome.</p>
+  </div>
+  <div class="card" data-sg="work"><b>Скорость и надёжность</b>
    <div class="grid">
     <div><label>Сколько ждать загрузки страницы (сек)</label><input type="number" id="navTimeoutSec" min="10"></div>
     <div><label>Пауза между публикациями на нашем форуме, от (сек)</label><input type="number" id="ourPauseMin" min="1"></div>
@@ -312,15 +388,7 @@
    <label class="chk"><input type="checkbox" id="autoRemoveBad"> Убирать из партнёров форумы, где нет PR-аккаунта, тема закрыта, форум закрыт, заморожен или на профилактике (в каталоге они помечаются «не подходит»)</label>
    <label class="chk"><input type="checkbox" id="lightMode"> Лёгкий режим: не грузить картинки, видео и шрифты во вкладках бота (быстрее, меньше нагрузка)</label>
   </div>
-  <div class="card"><b>Когда работать</b>
-   <div class="grid">
-    <div><label>Писать только с (час)</label><input type="number" id="h0" min="0" max="23"></div>
-    <div><label>до (час)</label><input type="number" id="h1" min="0" max="24"></div>
-    <div style="grid-column:1/-1"><label>Часовой пояс (по нему считаются часы), например Europe/Chisinau</label><input id="timezone"></div>
-   </div>
-   <p class="hint">Расписание работает, пока открыт Chrome.</p>
-  </div>
-  <div class="card"><b>Капча, паузы и уведомления</b>
+  <div class="card" data-sg="cap"><b>Капча, паузы и уведомления</b>
    <div class="grid">
     <div><label>Если на форуме капча</label><select id="captchaMode"><option value="wait">Позвать меня: я решу капчу, дальше бот сам</option><option value="skip">Пропустить форум</option></select></div>
     <div><label>Пауза форума после капчи или неудачного входа (часов)</label><input type="number" id="failurePauseHours" min="1"></div>
@@ -330,47 +398,35 @@
    <div class="bar"><button id="clearBlocks2">Сбросить все паузы</button></div>
    <p class="hint">Бот не обходит капчу и ничего не регистрирует.</p>
   </div>
-  <div class="card"><b>Резервная копия</b>
+  <div class="card" data-sg="data"><b>Резервная копия</b>
    <p class="hint">Все настройки, партнёры и шаблоны в одном файле. В файле лежат пароли, не передавайте его другим.</p>
    <div class="bar"><button id="export">Сохранить настройки в файл</button><button id="import">Загрузить из файла</button><input type="file" id="file" accept=".json" style="display:none"></div>
   </div>
-<details class="card"><summary><b>Отчёт (что и куда опубликовано)</b></summary><div id="s-rep"><div class="bar"><button id="repRefresh">Обновить</button><button id="csv">Сохранить в CSV (Excel)</button><span class="hint" id="repSum"></span></div>
- <table><thead><tr><th>Время</th><th>Форум</th><th>Статус</th><th>Ссылка на пост / ошибка</th></tr></thead><tbody id="repBody"></tbody></table></div></details>
-<details class="card"><summary><b>Простые публикации (одна реклама в одну тему, без обмена)</b></summary><div id="s-jobs">
- <div class="grid">
-  <div><label>Пауза между постами на одном форуме, от (сек)</label><input type="number" id="delayForumMin" min="5"></div>
-  <div><label>до (сек)</label><input type="number" id="delayForumMax" min="5"></div>
- </div>
- <p class="hint">Расширение работает в вашем Chrome: войдите на нужные форумы обычным образом, пароли здесь не нужны. Добавьте темы, где разрешена реклама.</p>
- <div class="bar"><button class="pri" id="addJob">+ Добавить тему</button>
-  <button id="dryAll">Пробный прогон</button><button id="nowAll">Опубликовать сейчас</button><button id="stopAll">Стоп</button>
-  <button id="clearBlocks" title="Если форум встал на паузу после капчи/ошибки">Сбросить паузы форумов</button></div>
- <table><thead><tr><th>Форум</th><th>Тема</th><th>Шаблон</th><th>Раз в, ч</th><th></th></tr></thead><tbody id="jobsBody"></tbody></table>
- <p class="hint" id="noJobs" style="display:none">Пока пусто. Нажмите «Добавить тему».</p>
-</div></details>
 </section>
 
 <dialog id="pdlg"><form method="dialog" id="partForm">
  <b id="pTitle">Партнёр</b>
  <div class="two"><div><label>Адрес форума партнёра</label><input id="pUrl" placeholder="https://xxx.rusff.me" required></div><div><label>Название</label><input id="pName"></div></div>
- <div class="two"><div><label>Движок</label><select id="pEngine"><option value="rusff">rusff.me</option><option value="mybbru">mybb.ru</option><option value="mybb">MyBB (классический)</option></select></div>
-  <div><label>Логин на их форуме (необязательно)</label><input id="pNick" placeholder="пусто — вход кнопкой PR-входа форума"></div></div>
- <div class="two"><div><label>Пароль к этому логину (необязательно)</label><input id="pPass" type="password" autocomplete="new-password"></div>
-  </div>
- <label>Название кнопки PR-входа на их форуме (если бот её не находит: например «pr» или «Реклама»)</label><input id="pBtn" placeholder="обычно писать не нужно">
- <label>Адрес рекламной темы у партнёра (пусто — бот найдёт сам по словам «взаимопиар», «реклама»)</label><input id="pThread">
- <label>Какой по счёту блок «Код:» в первом сообщении брать (если их несколько, обычно 1)</label><input id="pCode" type="number" min="1" value="1">
+ <label>Адрес рекламной темы у партнёра (пусто — бот найдёт сам)</label><input id="pThread">
+ <details style="margin-top:14px"><summary class="hint" style="cursor:pointer">Дополнительно: свой логин, кнопка PR-входа, номер кода</summary>
+ <div class="two"><div><label>Логин на их форуме</label><input id="pNick" placeholder="пусто — вход кнопкой PR-входа"></div>
+  <div><label>Пароль к этому логину</label><input id="pPass" type="password" autocomplete="new-password"></div></div>
+ <label>Название кнопки PR-входа (если бот её не находит, например «pr» или «Реклама»)</label><input id="pBtn" placeholder="обычно писать не нужно">
+ <label>Какой по счёту код рекламы брать, если их несколько</label><input id="pCode" type="number" min="1" value="1">
+ </details>
  <div class="bar" style="justify-content:flex-end"><button type="button" id="pCancel">Отмена</button><button type="submit" class="pri">Сохранить</button></div>
 </form></dialog>
 
-<dialog id="dlg"><form method="dialog" id="jobForm">
- <b id="dlgTitle">Тема для рекламы</b>
- <label>Ссылка на тему, куда писать рекламу</label><input id="fThread" placeholder="https://xxx.rusff.me/viewtopic.php?id=123" required>
- <div class="two"><div><label>Название форума (для отчёта)</label><input id="fForum"></div><div><label>Адрес форума</label><input id="fUrl" placeholder="https://xxx.rusff.me"></div></div>
- <div class="two"><div><label>Движок</label><select id="fEngine"><option value="rusff">rusff.me</option><option value="mybbru">mybb.ru</option><option value="mybb">MyBB (классический)</option></select></div>
-  <div><label>Ваш ник на этом форуме</label><input id="fNick" placeholder="Ваш ник"></div></div>
- <div class="two"><div><label>Шаблон текста</label><select id="fTpl"></select></div></div>
- <label>Свои селекторы (JSON, нужно только для нестандартных форумов)</label><input id="fOver" placeholder='{"message":"textarea#main-reply"}'>
- <div class="bar" style="justify-content:flex-end"><button type="button" id="fCancel">Отмена</button><button type="submit" class="pri" id="fOk">Сохранить</button></div>
-</form></dialog>
-</main><div class="toast" id="toast"></div></div><script type="module" src="options.js"></script></body></html>
+<div id="promo" class="promo" hidden><div class="promo-h">Рекомендуем</div><div class="promo-row" id="promoRow"></div></div>
+</main><button id="fbFab" class="fab" title="Связь с разработчиком" hidden><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><em id="fbBadge" class="nb"></em></button>
+<div id="fbPanel" class="fbpop" hidden>
+ <div class="fbpop-h"><b>Связь с разработчиком</b><button id="fbNew" class="link">новый вопрос</button><button id="fbClose" class="link" title="Свернуть">✕</button></div>
+ <div class="gtabs" id="fbFilter"><button class="gtab on" data-f="open">Открытые</button><button class="gtab" data-f="resolved">Решённые</button></div>
+ <div id="fbList" class="fbpop-list"></div>
+ <div id="fbHead" class="hint fbpop-head"></div>
+ <div class="fb-msgs" id="fbMsgs"></div>
+ <div id="fbCompose"><textarea id="fbText" rows="3" placeholder="Что случилось? Скриншот можно вставить сюда (Ctrl+V)"></textarea>
+  <div class="bar"><input type="file" id="fbFile" accept="image/png,image/jpeg,image/webp" hidden><button id="fbAttach" class="link">📎 скриншот</button><span class="hint" id="fbAtt"></span><button class="pri" id="fbSend" style="margin-left:auto">Отправить</button></div>
+  <div id="fbMsg" class="hint"></div></div>
+</div>
+<div class="toast" id="toast"></div></div><script type="module" src="options.js"></script></body></html>

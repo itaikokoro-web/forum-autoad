@@ -25,15 +25,22 @@ document.querySelectorAll('#nav button').forEach((b) => (b.onclick = () => {
   if (b.dataset.t === 'cat' && catalog) catalog.draw();
   document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === 's-' + b.dataset.t));
-  if (b.dataset.t === 'more') { renderReport(); helperState(); $('autoUpdate').checked = cfg.settings.autoUpdate !== false; }
+  if (b.dataset.t === 'more') { helperState(); $('autoUpdate').checked = cfg.settings.autoUpdate !== false; }
   if (b.dataset.t === 'log') { renderLog(); renderFails(); renderDone(); renderRun(); }
   if (b.dataset.t === 'news') renderNews(true);
-  if (b.dataset.t === 'fb') fbOpenTab();
 }));
+// вкладки внутри «Настроек»
+function showSetGroup(g) {
+  document.querySelectorAll('#setTabs [data-st]').forEach((x) => x.classList.toggle('on', x.dataset.st === g));
+  document.querySelectorAll('#s-more [data-sg]').forEach((c) => c.classList.toggle('show', c.dataset.sg === g));
+  try { localStorage.setItem('ad_settab', g); } catch {}
+}
+document.querySelectorAll('#setTabs [data-st]').forEach((b) => (b.onclick = () => showSetGroup(b.dataset.st)));
+showSetGroup((() => { try { return localStorage.getItem('ad_settab') || 'acc'; } catch { return 'acc'; } })());
 
 // ---------- взаимопиар
 let editPid = null;
-const OUR = { oName: 'name', oUrl: 'url', oEngine: 'engine', oNick: 'nick', oPass: 'password', oThread: 'adThread', oTpl: 'adTemplate', oReply: 'replyTemplate', oBtn: 'prButton' };
+const OUR = { oName: 'name', oUrl: 'url', oNick: 'nick', oPass: 'password', oThread: 'adThread', oTpl: 'adTemplate', oReply: 'replyTemplate', oBtn: 'prButton' };
 function renderOur() {
   const o = cfg.exchange.our;
   const sel = $('oTpl'); sel.innerHTML = '';
@@ -165,7 +172,7 @@ async function renderPartners() {
 function openPartner(p) {
   editPid = p?.id || null;
   $('pTitle').textContent = p ? 'Изменить партнёра' : 'Добавить партнёра';
-  $('pUrl').value = p?.url || ''; $('pName').value = p?.name || ''; $('pEngine').value = p?.engine || 'rusff';
+  $('pUrl').value = p?.url || ''; $('pName').value = p?.name || '';
   $('pNick').value = p?.nick || ''; $('pPass').value = p?.password || '';   // данные «Наш форум» сюда не подставляем: они только для нашего форума
   $('pThread').value = p?.adThread || ''; $('pBtn').value = p?.prButton || ''; $('pCode').value = p?.codeIndex || 1;
   $('pdlg').showModal();
@@ -173,14 +180,15 @@ function openPartner(p) {
 $('pUrl').addEventListener('input', () => {
   const v = $('pUrl').value.trim();
   let u; try { u = new URL(v); } catch { return; }
-  if (editPid === null) { $('pName').value = $('pName').value || u.host; $('pEngine').value = guessEngine(u.host); }
+  if (editPid === null) $('pName').value = $('pName').value || u.host;
 });
 $('pCancel').onclick = () => $('pdlg').close();
 $('partForm').addEventListener('submit', (e) => {
   let url = $('pUrl').value.trim();
   let u; try { u = new URL(url); } catch { alert('Адрес форума должен начинаться с http:// или https://'); e.preventDefault(); return; }
   url = u.origin;
-  const part = { id: editPid || uid(), name: $('pName').value.trim() || u.host, url, engine: $('pEngine').value, nick: $('pNick').value.trim(),
+  const prev = editPid ? cfg.exchange.partners.find((x) => x.id === editPid) : null;
+  const part = { ...(prev || {}), id: editPid || uid(), name: $('pName').value.trim() || u.host, url, engine: (prev && hostOf(prev.url) === u.host && prev.engine) || guessEngine(u.host), nick: $('pNick').value.trim(),
     password: $('pPass').value, adThread: $('pThread').value.trim(), prButton: $('pBtn').value.trim(), codeIndex: Math.max(1, Number($('pCode').value) || 1) };
   if (editPid) cfg.exchange.partners = cfg.exchange.partners.map((x) => (x.id === editPid ? part : x)); else cfg.exchange.partners.push(part);
   if (editPid) send({ type: 'unflag', id: editPid });
@@ -197,80 +205,7 @@ $('exNow').onclick = () => {
 $('exStop').onclick = () => send({ type: 'stop' });
 $('clearBlocks2').onclick = async () => { await send({ type: 'clearBlocks' }); renderPaused(); renderPartners(); };
 
-// ---------- темы
-function renderJobs() {
-  const body = $('jobsBody');
-  body.innerHTML = '';
-  $('noJobs').style.display = cfg.jobs.length ? 'none' : 'block';
-  for (const j of cfg.jobs) {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td><b></b><div class="hint"></div></td><td style="word-break:break-all"></td><td></td><td></td><td><div class="row-actions"></div></td>`;
-    tr.children[0].querySelector('b').textContent = j.forum;
-    tr.children[0].querySelector('.hint').textContent = j.nick ? `ник: ${j.nick}` : 'ник не указан';
-    tr.children[1].textContent = j.thread;
-    tr.children[2].textContent = j.template;
-    tr.children[3].textContent = '—';
-    const act = tr.querySelector('.row-actions');
-    const mk = (t, fn, cls) => { const b = document.createElement('button'); b.textContent = t; if (cls) b.className = cls; b.onclick = fn; act.appendChild(b); };
-    mk('Проба', () => { send({ type: 'runJob', jobId: j.id, dry: true }); goLog(); });
-    mk('Опубликовать', () => { if (confirm(`Отправить сообщение на «${j.forum}» прямо сейчас?`)) { send({ type: 'runJob', jobId: j.id, dry: false }); goLog(); } });
-    mk('Изменить', () => openDialog(j));
-    mk('Копия', () => { cfg.jobs.push({ ...j, id: uid() }); save(); renderJobs(); });
-    mk('Удалить', () => { if (confirm('Удалить эту тему из списка?')) { cfg.jobs = cfg.jobs.filter((x) => x.id !== j.id); save(); renderJobs(); } }, 'danger');
-    body.appendChild(tr);
-  }
-}
 function goLog() { document.querySelector('[data-t=log]').click(); }
-
-function fillTplSelect(sel, val) {
-  const s = $('fTpl');
-  s.innerHTML = '';
-  for (const n of Object.keys(cfg.templates)) { const o = document.createElement('option'); o.value = o.textContent = n; s.appendChild(o); }
-  s.value = val && cfg.templates[val] !== undefined ? val : Object.keys(cfg.templates)[0];
-}
-function openDialog(job) {
-  editId = job?.id || null;
-  $('dlgTitle').textContent = job ? 'Изменить тему' : 'Добавить тему';
-  $('fThread').value = job?.thread || '';
-  $('fForum').value = job?.forum || '';
-  $('fUrl').value = job?.url || '';
-  $('fEngine').value = job?.engine || 'rusff';
-  $('fNick').value = job?.nick || '';
-  $('fOver').value = job?.overrides ? JSON.stringify(job.overrides) : '';
-  fillTplSelect(null, job?.template);
-  $('dlg').showModal();
-}
-$('fThread').addEventListener('input', () => {
-  const v = $('fThread').value.trim();
-  if (!/^https?:\/\//.test(v)) return;
-  let u; try { u = new URL(v); } catch { return; }
-  const origin = u.origin;
-  if (!$('fUrl').value || editId === null) $('fUrl').value = origin;
-  const sibling = cfg.jobs.find((j) => hostOf(j.url) === u.host);
-  if (editId === null) {
-    $('fForum').value = sibling?.forum || u.host;
-    $('fEngine').value = sibling?.engine || guessEngine(u.host);
-    if (sibling?.nick) $('fNick').value = sibling.nick;
-  }
-});
-$('fCancel').onclick = () => $('dlg').close();
-$('jobForm').addEventListener('submit', (e) => {
-  const thread = $('fThread').value.trim();
-  const url = ($('fUrl').value.trim() || (() => { try { return new URL(thread).origin; } catch { return ''; } })()).replace(/\/+$/, '');
-  if (!/^https?:\/\//.test(thread) || !/^https?:\/\//.test(url)) { alert('Ссылки должны начинаться с http:// или https://'); e.preventDefault(); return; }
-  let overrides = null;
-  if ($('fOver').value.trim()) { try { overrides = JSON.parse($('fOver').value); } catch { alert('Свои селекторы: неверный JSON'); e.preventDefault(); return; } }
-  const every = 0;
-  const job = { id: editId || uid(), forum: $('fForum').value.trim() || hostOf(url), url, engine: $('fEngine').value,
-    nick: $('fNick').value.trim(), thread, template: $('fTpl').value, every, ...(overrides ? { overrides } : {}) };
-  if (editId) cfg.jobs = cfg.jobs.map((j) => (j.id === editId ? job : j)); else cfg.jobs.push(job);
-  save(); renderJobs();
-});
-$('addJob').onclick = () => openDialog(null);
-$('dryAll').onclick = () => { send({ type: 'runNow', dry: true }); goLog(); };
-$('nowAll').onclick = () => { if (confirm('Реально отправить сообщения на форумы (всё, что «созрело» по расписанию)?')) { send({ type: 'runNow', dry: false }); goLog(); } };
-$('stopAll').onclick = () => send({ type: 'stop' });
-$('clearBlocks').onclick = () => send({ type: 'clearBlocks' });
 
 // ---------- текст
 const varsToText = (v) => Object.entries(v).map(([k, x]) => `${k} = ${x}`).join('\n');
@@ -348,7 +283,7 @@ $('autoUpdate').onchange = () => { cfg.settings.autoUpdate = $('autoUpdate').che
 getRuntime().then((r) => showUpd(r.update));
 
 // ---------- настройки
-const NUM = ['delayForumMin', 'delayForumMax', 'failurePauseHours', 'navTimeoutSec', 'ourPauseMin', 'ourPauseMax'];
+const NUM = ['failurePauseHours', 'navTimeoutSec', 'ourPauseMin', 'ourPauseMax'];
 const NUM0 = ['prefetch', 'adCacheHours'];
 function renderSettings() {
   const s = cfg.settings;
@@ -375,7 +310,6 @@ function readSettings() {
   for (const k of NUM) s[k] = Math.max(1, Number($(k).value) || s[k]);
   for (const k of NUM0) { const v = Number($(k).value); s[k] = Number.isFinite(v) && v >= 0 ? v : s[k]; }
   if (s.ourPauseMin > s.ourPauseMax) [s.ourPauseMin, s.ourPauseMax] = [s.ourPauseMax, s.ourPauseMin];
-  if (s.delayForumMin > s.delayForumMax) [s.delayForumMin, s.delayForumMax] = [s.delayForumMax, s.delayForumMin];
   const tz = $('timezone').value.trim();
   try { new Intl.DateTimeFormat('ru', { timeZone: tz }); s.timezone = tz; } catch { alert('Часовой пояс пишется как Europe/Moscow, Europe/Chisinau и т.п.'); $('timezone').value = s.timezone; }
   s.captchaMode = $('captchaMode').value; s.notify = $('notify').checked; s.verifyNick = $('verifyNick').checked; s.autoRemoveBad = $('autoRemoveBad').checked; s.lightMode = $('lightMode').checked;
@@ -493,42 +427,29 @@ document.querySelectorAll('[data-lt]').forEach((b) => (b.onclick = () => {
 $('clrLog').onclick = async () => { await chrome.storage.local.set({ log: [] }); renderLog(); };
 const ST = { ok: ['опубликовано', 'ok'], dry_run: ['пробный', ''], captcha: ['капча', 'warn'], flood: ['флуд-пауза', 'warn'], login_failed: ['нет входа', 'bad'],
   closed: ['тема закрыта', 'bad'], error: ['ошибка', 'bad'], skipped_last_own: ['последний пост мой', ''] };
-async function renderReport() {
-  const hist = (await getHistory()).slice(-300).reverse();
-  const body = $('repBody'); body.innerHTML = '';
-  for (const h of hist) {
-    const tr = document.createElement('tr');
-    const [txt, cls] = ST[h.status] || [h.status, ''];
-    tr.innerHTML = '<td></td><td></td><td><span class="tag"></span></td><td style="word-break:break-all"></td>';
-    tr.children[0].textContent = new Date(h.ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    tr.children[1].textContent = h.forum;
-    const tag = tr.children[2].firstChild; tag.textContent = txt; if (cls) tag.classList.add(cls);
-    tr.children[3].textContent = h.kind === 'exchange' && h.status === 'ok' ? `у партнёра: ${h.postUrl} · у нас: ${h.ourPostUrl}` : (h.postUrl || h.error || '');
-    body.appendChild(tr);
-  }
-  const d0 = Date.now() - 864e5;
-  $('repSum').textContent = `Опубликовано за 24 часа: ${hist.filter((h) => h.status === 'ok' && h.ts >= d0).length}. Показаны последние ${hist.length}.`;
-}
-$('repRefresh').onclick = renderReport;
-$('csv').onclick = async () => {
-  const rows = await getHistory();
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [['время', 'форум', 'тема', 'статус', 'ссылка на пост', 'ошибка'].map(esc).join(';')];
-  for (const h of rows) lines.push([new Date(h.ts).toLocaleString('ru-RU'), h.forum, h.thread, h.status, h.postUrl, h.error].map(esc).join(';'));
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
-  a.download = 'report.csv'; a.click();
-};
 chrome.storage.onChanged.addListener((ch) => {
   if (ch.log && document.getElementById('s-log').classList.contains('on')) renderLog();
   if (ch.history && document.getElementById('s-log').classList.contains('on')) { renderFails(); renderDone(); }
-  if (ch.history && document.getElementById('s-rep').classList.contains('on')) renderReport();
 });
 
 
 // ---------- админ-кабинет: объявления, доступ, ID пользователя
+// Баннеры внизу страницы: задаются в админке (settings.banners), приходят вместе с ответом кабинета
+function renderPromo(c) {
+  const all = (((c || {}).settings || {}).banners || []).filter((b) => b && b.active !== false && (b.img || b.title) && /^https?:\/\//.test(b.url || ''));
+  const row = $('promoRow'); row.innerHTML = '';
+  const list = all.slice().sort(() => Math.random() - 0.5).slice(0, 6);
+  for (const b of list) {
+    const a = document.createElement('a'); a.href = b.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = b.title || '';
+    if (b.img && /^https?:\/\//.test(b.img)) { const i = document.createElement('img'); i.src = b.img; i.alt = b.title || ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; i.onerror = () => a.remove(); a.appendChild(i); }
+    else { a.className = 'txt'; a.textContent = b.title; }
+    row.appendChild(a);
+  }
+  $('promo').hidden = !list.length;
+}
 async function renderCloud() {
   const rt = await getRuntime(); const c = rt.cloud || {};
+  renderPromo(c);
   if (rt.cloudId) $('accId').textContent = rt.cloudId;
   const info = [];
   if (c.ts) info.push('Связь с кабинетом: ' + new Date(c.ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }));
@@ -582,7 +503,7 @@ $('newsAll').onclick = async () => { const r = await getRuntime(); const ids = (
 async function renderAuth() {
   const a = await accountInfo();
   $('authOut').hidden = !!a; $('authSigned').hidden = !a;
-  $('navFb').style.display = a ? '' : 'none';
+  $('fbFab').hidden = !a; if (!a) $('fbPanel').hidden = true;
   if (a) fbLoadList().catch(() => {});
   if (a) $('authWho').textContent = a.email;
 }
@@ -618,7 +539,7 @@ async function fbSignedUrl(path) {
 async function fbLoadList() {
   fb.threads = await fbRpc('fb_list', {});
   const unread = fb.threads.filter((t) => t.user_unread).length;
-  const tabOpen = $('s-fb').classList.contains('on');
+  const tabOpen = fbIsOpen();
   $('fbBadge').textContent = (!tabOpen && unread) ? String(unread) : '';
   fbDrawList();
 }
@@ -699,8 +620,12 @@ $('fbSend').onclick = async () => {
   } catch (e) { fbErr(String(e.message || e)); }
   finally { $('fbSend').disabled = false; }
 };
-setInterval(() => { if ($('s-fb').classList.contains('on')) fbOpenTab(); }, 30000);
-setInterval(async () => { if (!$('s-fb').classList.contains('on') && await accountInfo()) fbLoadList().catch(() => {}); }, 60000);
+function fbIsOpen() { return !$('fbPanel').hidden; }
+$('fbFab').onclick = () => { const open = !fbIsOpen(); $('fbPanel').hidden = !open; if (open) { fbOpenTab(); setTimeout(() => $('fbText').focus(), 50); } };
+$('fbClose').onclick = () => { $('fbPanel').hidden = true; };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fbIsOpen() && !document.querySelector('dialog[open]')) $('fbPanel').hidden = true; });
+setInterval(() => { if (fbIsOpen()) fbOpenTab(); }, 30000);
+setInterval(async () => { if (!fbIsOpen() && await accountInfo()) fbLoadList().catch(() => {}); }, 60000);
 
 $('accCopy').onclick = async () => { try { await navigator.clipboard.writeText($('accId').textContent); $('accCopy').textContent = 'Скопировано'; setTimeout(() => ($('accCopy').textContent = 'Скопировать'), 1500); } catch {} };
 chrome.storage.onChanged.addListener((ch) => { if (ch.runtime && JSON.stringify((ch.runtime.newValue || {}).cloud) !== JSON.stringify((ch.runtime.oldValue || {}).cloud)) renderCloud(); });
@@ -711,7 +636,7 @@ async function init() {
   if (!cfg.templates || !Object.keys(cfg.templates).length) cfg.templates = { main: DEFAULT_TEMPLATE };
   $('vars').value = varsToText(cfg.variables);
   cfg.exchange = cfg.exchange || {}; cfg.exchange.partners = cfg.exchange.partners || []; cfg.exchange.our = cfg.exchange.our || {};
-  renderJobs(); renderTpls(); renderSettings(); renderOur(); renderPartners();
+  renderTpls(); renderSettings(); renderOur(); renderPartners();
   catalog = initCatalog(() => cfg, save, renderPartners, uid);
   renderCloud(); renderAuth(); renderNews(false); send({ type: 'cloudPing' }).then(() => { renderCloud(); renderNews(false); }).catch(() => {});
 }
