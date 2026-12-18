@@ -17,7 +17,7 @@ export async function identity() {
   return { id, secret };
 }
 
-async function rpc(fn, body) {
+export async function rpc(fn, body) {
   const r = await fetch(`${CLOUD.url.replace(/\/+$/, '')}/rest/v1/rpc/${fn}`, {
     method: 'POST',
     headers: { apikey: CLOUD.key, 'Content-Type': 'application/json' },
@@ -108,4 +108,44 @@ export function applyCatalogPatch(list, patch) {
     have.add(host(a.url));
   }
   return out;
+}
+
+// ---------- общая карта рекламных тем (все установки делятся тем, что нашли)
+const hostKey = (u) => { try { return new URL(/^https?:/.test(u) ? u : 'https://' + u).host.replace(/^www\./, '').toLowerCase(); } catch { return String(u || '').toLowerCase(); } };
+const TOPICS_TTL = 6 * 3600e3;
+export async function cloudTopicsSync(force = false) {
+  if (!on()) return null;
+  const r = await getRuntime();
+  if (!force && r.cloudTopics && Date.now() - (r.cloudTopics.ts || 0) < TOPICS_TTL) return r.cloudTopics.map;
+  try {
+    const { id, secret } = await identity();
+    const map = await rpc('ext_topics_get', { p_id: id, p_secret: secret });
+    if (map && typeof map === 'object') { await patchRuntime({ cloudTopics: { ts: Date.now(), map } }); return map; }
+  } catch { /* кабинет без обновления 1.28 или недоступен — работаем как раньше */ }
+  return (r.cloudTopics || {}).map || null;
+}
+// Тема из общей карты для партнёра (если своей запомненной нет)
+export function cloudThreadFor(rt, url) {
+  const e = (((rt || {}).cloudTopics || {}).map || {})[hostKey(url)];
+  return e && e.t && !e.s ? e.t : null;
+}
+// Что узнали за прогон: удачная тема или «рекламы нет» — в общую карту
+export async function cloudTopicsReport(items) {
+  if (!on() || !items || !items.length) return;
+  try { const { id, secret } = await identity(); await rpc('ext_topics_report', { p_id: id, p_secret: secret, p_items: items.slice(0, 300) }); } catch {}
+}
+// Правки каталога из кабинета + «рекламы нет» по общей карте (подтвердили 2+ установки или отмечено в кабинете).
+// Снятая в кабинете пометка (pr_ok) и ручные правки полей важнее карты.
+export function effectivePatch(rt) {
+  const base = ((((rt || {}).cloud || {}).settings || {}).catalog_patch) || {};
+  const map = (((rt || {}).cloudTopics || {}).map) || {};
+  const okSet = new Set((base.pr_ok || []).map(hostKey));
+  const edit = { ...(base.edit || {}) }; const editHosts = new Set(Object.keys(edit).map(hostKey));
+  const LABEL = { no_pr: 'нет PR-входа', no_thread: 'нет темы рекламы', hidden: 'разделы скрыты', unsupported: 'движок не поддерживается' };
+  let changed = false;
+  for (const [h, e] of Object.entries(map)) {
+    if (!e || !e.s || okSet.has(h) || editHosts.has(h)) continue;
+    edit[h] = { noPr: true, noPrReason: `${e.l || LABEL[e.s] || 'рекламы нет'} — по общей карте${e.n ? ` (подтвердили ${e.n} установки)` : ''}` }; changed = true;
+  }
+  return changed ? { ...base, edit } : base;
 }
