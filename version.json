@@ -1,5 +1,5 @@
 {
-  "version": "1.27.2",
-  "notes": "можно добавить несколько листовок, бот разносит их по очереди; в каталог добавлено 36 живых форумов",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.27.2/forum_autoad_ext.zip"
+  "version": "1.27.3",
+  "notes": "форумы без возможности рекламы помечаются в каталоге и не добавляются в партнёры; точнее определяются сломанный PR-вход, закрытые и продолженные темы; повтор при антифлуде у партнёра",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.27.3/forum_autoad_ext.zip"
 }
