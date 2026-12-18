@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+ <defs>
+  <linearGradient id="bodyD" x1="0.9" y1="0.1" x2="0.1" y2="0.95"><stop offset="0" stop-color="#55638f"/><stop offset=".55" stop-color="#3d4568"/><stop offset="1" stop-color="#55395c"/></linearGradient>
+  <linearGradient id="wingD" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4D869B"/><stop offset=".5" stop-color="#336063"/><stop offset="1" stop-color="#2c2f4a"/></linearGradient>
+  <linearGradient id="sheenD" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#88BAC8" stop-opacity="0"/><stop offset=".5" stop-color="#88BAC8" stop-opacity=".55"/><stop offset="1" stop-color="#88BAC8" stop-opacity="0"/></linearGradient>
+  <linearGradient id="beakD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2f47"/><stop offset="1" stop-color="#14161f"/></linearGradient>
+ </defs>
+ <!-- ветка -->
+ <path d="M18 168 C60 158 120 158 190 170" stroke="#4D869B" stroke-width="5" stroke-linecap="round" fill="none"/>
+ <path d="M150 162 C158 150 170 146 180 148 C172 156 162 162 150 162 Z" fill="#88BAC8" opacity=".8"/>
+ <!-- хвост -->
+ <path d="M66 126 L22 176 L32 175 L36 182 L46 172 L50 180 L60 166 L84 140 Z" fill="url(#bodyD)" stroke="#88BAC8" stroke-opacity=".55" stroke-width="1.6" stroke-linejoin="round"/>
+ <!-- тело -->
+ <path d="M186 62 C178 53 165 46 151 45 C141 41 129 39 119 44 C110 49 104 56 100 65 C93 80 82 94 70 108 C62 118 58 128 60 138 C66 150 80 154 96 152 C114 150 128 136 131 116 L138 106 L132 104 L143 96 L136 94 L148 85 L141 83 L153 75 C162 70 173 66 186 62 Z" fill="url(#bodyD)" stroke="#88BAC8" stroke-opacity=".55" stroke-width="1.6" stroke-linejoin="round"/>
+ <!-- блик по затылку и спине -->
+ <path d="M118 47 C108 52 102 60 98 70 C92 84 84 96 74 108" stroke="url(#sheenD)" stroke-width="3" stroke-linecap="round" fill="none"/>
+ <!-- крыло -->
+ <path d="M112 70 C100 84 88 98 76 112 C66 124 54 140 42 156 L58 150 L52 160 L68 150 L64 160 L80 146 C98 130 116 110 122 92 C125 80 120 72 112 70 Z" fill="url(#wingD)"/>
+ <path d="M106 82 C94 98 80 116 64 136 M112 90 C100 108 86 126 72 142 M117 98 C106 116 92 132 80 144" stroke="#88BAC8" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+ <!-- клюв -->
+ <path d="M186 62 C176 52 163 46 150 46 C147 52 147 60 150 66 C160 66 172 64 186 62 Z" fill="url(#beakD)"/>
+ <path d="M150 56 C162 56 174 58 184 61" stroke="#88BAC8" stroke-opacity=".35" stroke-width="1.2" fill="none"/>
+ <!-- глаз -->
+ <circle cx="138" cy="54" r="6" fill="#1b1e2e"/><circle cx="138" cy="54" r="4.2" fill="#2c3350"/><circle cx="140" cy="52" r="1.8" fill="#eef3f5"/>
+ <!-- лапы -->
+ <path d="M98 150 L95 164 M95 164 L88 167 M95 164 L99 168 M95 164 L102 166 M112 147 L113 163 M113 163 L106 166 M113 163 L117 167 M113 163 L120 165" stroke="#a9c7d1" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+ <!-- новогодний колпак -->
+ <defs>
+  <linearGradient id="hatR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9505f"/><stop offset="1" stop-color="#8f2740"/></linearGradient>
+  <radialGradient id="furW" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d6e4ea"/></radialGradient>
+ </defs>
+ <path d="M110 50 C104 36 95 25 80 20 C92 13 116 16 132 26 C140 31 146 36 149 41 Z" fill="url(#hatR)" stroke="#6e1f33" stroke-width="1.4" stroke-linejoin="round"/>
+ <path d="M96 22 C104 22 118 26 128 32" stroke="#ef8a93" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".55"/>
+ <path d="M103 51 C116 44 134 37 151 37 C155 39 156 45 152 48 C135 48 119 54 107 60 C101 58 99 53 103 51 Z" fill="url(#furW)" stroke="#b9cfd8" stroke-width="1"/>
+ <circle cx="78" cy="22" r="8" fill="url(#furW)" stroke="#b9cfd8" stroke-width="1"/>
+ <!-- снег на ветке -->
+ <path d="M24 166 C30 160 40 160 46 163 C40 166 30 167 24 166 Z M120 160 C128 154 142 154 150 159 C140 162 128 162 120 160 Z M164 162 C170 158 178 159 182 163 C176 165 170 165 164 162 Z" fill="#eef4f7"/>
+</svg>
