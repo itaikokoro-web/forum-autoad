@@ -1,4 +1,5 @@
 import { startOmen } from './wishes.js';
+import { applyFestive } from './festive.js';
 const $ = (id) => document.getElementById(id);
 const send = (m) => chrome.runtime.sendMessage(m);
 
@@ -38,4 +39,5 @@ $('opts').onclick = () => chrome.runtime.openOptionsPage();
 chrome.storage.onChanged.addListener(refresh);
 refresh();
 
-startOmen(document.getElementById('omenText'), document.getElementById('omen'));
+const festive = applyFestive({ raven: document.querySelector('.top .raven'), ravenSrc: 'icons/raven_tile_ny.svg', snowCount: 18 });
+startOmen(document.getElementById('omenText'), document.getElementById('omen'), 40000, { festive });

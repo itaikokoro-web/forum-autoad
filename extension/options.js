@@ -4,8 +4,10 @@ import { guessEngine } from './lib/engines.js';
 import { initCatalog } from './catalog_ui.js';
 import { explain } from './explain.js';
 import { accountInfo, signIn, signUp, signOut, authFetch } from './lib/account.js';
-import { CLOUD } from './lib/cloud.js';
+import { CLOUD, noPrHosts } from './lib/cloud.js';
+import { CATALOG } from './lib/catalog.js';
 import { startOmen } from './wishes.js';
+import { applyFestive } from './festive.js';
 
 const $ = (id) => document.getElementById(id);
 const send = (m) => chrome.runtime.sendMessage(m);
@@ -97,6 +99,16 @@ async function renderPartners() {
       await save(); await patchRuntime({ unfit: {} }); renderPartners(); if (catalog) catalog.draw();
     };
     ln.appendChild(rb2); sk.appendChild(ln);
+  }
+  // форумы «не для пиара» (пометка в каталоге или из админ-кабинета): бот их пропускает
+  const np = noPrHosts(CATALOG, ((rt.cloud || {}).settings || {}).catalog_patch);
+  const npList = ps.filter((p) => { try { return np.has(new URL(p.url).host.replace(/^www\./, '').toLowerCase()); } catch { return false; } });
+  if (npList.length) {
+    const ln = document.createElement('div');
+    ln.append(`Не для пиара: ${npList.length} (${npList.map((p) => p.name).slice(0, 5).join(', ')}${npList.length > 5 ? '…' : ''}) — рекламы на этих форумах нет, бот их не трогает. `);
+    const rb3 = document.createElement('button'); rb3.textContent = 'Убрать их из партнёров';
+    rb3.onclick = async () => { if (!confirm(`Убрать из партнёров ${npList.length} форумов «не для пиара»? В каталоге они останутся.`)) return; const ids = new Set(npList.map((p) => p.id)); cfg.exchange.partners = cfg.exchange.partners.filter((p) => !ids.has(p.id)); await save(); renderPartners(); if (catalog) catalog.draw(); };
+    ln.appendChild(rb3); sk.appendChild(ln);
   }
   if (nSkip) {
     sk.append('В работе ', Object.assign(document.createElement('b'), { textContent: String(ps.length - nSkip) }), ' · пропускаются ', Object.assign(document.createElement('b'), { textContent: String(nSkip) }),
@@ -730,4 +742,8 @@ async function renderRun() {
 setInterval(() => { if (document.getElementById('s-log').classList.contains('on')) renderRun(); }, 1000);
 
 // ---------- пожелания и предсказания Ворона в меню
-startOmen($('omenText'), $('omen'));
+// ---------- новогоднее оформление (15 декабря — 14 января; снежинка внизу меню выключает)
+const festive = applyFestive({ raven: document.querySelector('.face.front .raven'), ravenSrc: 'icons/raven_ny.svg',
+  garlandHost: document.querySelector('.side'), countHost: $('omen').parentNode && document.querySelector('.side'), countAfter: $('omen'),
+  toggleHost: document.querySelector('.side-foot'), snowCount: 45 });
+startOmen($('omenText'), $('omen'), 40000, { festive });

@@ -72,3 +72,19 @@ td .row-actions button{padding:4px 10px;font-size:12.5px}
 .log{font:12px/1.7 var(--mono);background:#1f2336;color:#dfe8ee;border-radius:14px;padding:16px 18px;overflow:auto;white-space:pre-wrap}
 .log .ok{color:#8fd3b6}.log .bad{color:#f0958a}.log .warn{color:#e3bd6a}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--b2);border:2px solid var(--bg);border-radius:10px;background-clip:content-box}
+
+/* ---------- новогоднее оформление ---------- */
+.ny-garland{position:absolute;top:0;left:0;right:0;height:22px;display:flex;justify-content:space-around;align-items:flex-start;pointer-events:none;z-index:2}
+.ny-garland::before{content:"";position:absolute;left:-4px;right:-4px;top:-10px;height:20px;border-bottom:1.5px solid rgba(169,199,209,.45);border-radius:0 0 50% 50%/0 0 100% 100%}
+.ny-garland i{position:relative;top:6px;width:7px;height:10px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 0 8px var(--c),0 0 2px var(--c);animation:nyBlink 1.8s ease-in-out infinite}
+.ny-garland i::before{content:"";position:absolute;top:-3px;left:1.5px;width:4px;height:3px;border-radius:1px;background:#6b7b8c}
+.ny-garland i:nth-child(odd){top:9px}
+@keyframes nyBlink{0%,100%{opacity:1;filter:saturate(1.2)}50%{opacity:.35;box-shadow:none}}
+@media (prefers-reduced-motion:reduce){.ny-garland i{animation:none}}
+.ny-count{margin:8px 4px 0;font:500 12px/1.3 var(--sans);letter-spacing:.04em;color:#e8c15a;text-align:center}
+.ny-count::before{content:"✦ "} .ny-count::after{content:" ✦"}
+.ny-toggle{display:block;margin:0 0 10px;border:0;background:transparent;color:#a9b9c6;font:300 12px var(--sans);letter-spacing:.04em;cursor:pointer;border-radius:8px;padding:4px 8px}
+html.festive .side{padding-top:58px}
+.ny-toggle:hover{color:#fff;background:rgba(255,255,255,.08)} .ny-toggle.on{color:#e6eef2}
+html.festive .omen{border-color:rgba(232,193,90,.35)}
+html.festive .omen::before{border-color:rgba(232,193,90,.35)}

@@ -1,11 +1,15 @@
 import { getConfig, setConfig, getHistory, addHistory, getRuntime, patchRuntime, addLog, hostOf } from './lib/store.js';
-import { pickJob, nextWait, dueReason, inActiveHours, dayStart, pickExchange, dueExchange, flagFor, activeFlag, REMOVE_CODES } from './lib/schedule.js';
+import { pickJob, nextWait, dueReason, inActiveHours, dayStart, pickExchange, dueExchange, flagFor, activeFlag, REMOVE_CODES, setNoPr, isNoPr } from './lib/schedule.js';
+import { CATALOG } from './lib/catalog.js';
+import { noPrHosts } from './lib/cloud.js';
 import { executeExchange, prepareExchange, publishExchange } from './lib/exchange.js';
 import { Tabber } from './lib/runner.js';
 import { executeJob, sleep, clearBlockRules } from './lib/runner.js';
 clearBlockRules();
 import { render, hash } from './lib/spintax.js';
 import { cloudPing, cloudReport, cloudGate } from './lib/cloud.js';
+// форумы «не для пиара» (каталог + админ-кабинет) — обновляем перед каждым выбором партнёров
+async function refreshNoPr() { try { const rt = await getRuntime(); setNoPr(noPrHosts(CATALOG, ((rt.cloud || {}).settings || {}).catalog_patch)); } catch {} }
 
 let busy = false;
 let stopRequested = false;
@@ -286,6 +290,11 @@ async function runExchange(partner, { dry = false, prepP = null, ourTab = null }
       }
     }
   }
+  // тема в карточке устарела, а бот сам нашёл рабочую — записываем её в карточку, чтобы не начинать каждый раз со старой
+  if (res.status === 'ok' && !dry && ex.discoveredThread && partner.adThread && ex.discoveredThread !== partner.adThread) {
+    const c3 = await getConfig(); const p3 = c3.exchange.partners.find((x) => x.id === partner.id);
+    if (p3 && p3.adThread !== ex.discoveredThread) { p3.adThread = ex.discoveredThread; await setConfig(c3); await addLog(`    «${partner.name}»: тема в карточке устарела — записала новую: ${ex.discoveredThread}`); }
+  }
   if (Object.keys(patch).length) await patchRuntime(patch);
   await addHistory({
     ts: Date.now(), kind: 'exchange', jobId: partner.id, forum: partner.name, host, thread: ex.partnerThread || partner.adThread || '', threadTitle: ex.partnerTitle || '',
@@ -312,6 +321,7 @@ async function withLock(fn) {
 }
 
 async function tick() {
+  await refreshNoPr();
   const rt = await getRuntime();
   if (!rt.enabled) return;
   if (!(await cloudGate(async () => {}))) return;   // доступ отключён в кабинете: по расписанию молча не работаем
@@ -329,6 +339,7 @@ async function tick() {
 
 // Ручной запуск: обрабатывает всё, что «созрело», игнорируя активные часы.
 async function runNow({ dry, scope = 'all', count = 0 }) {
+  await refreshNoPr();
   count = Math.max(0, Math.floor(Number(count) || 0));
   await cloudTick(true);
   if (!(await cloudGate())) return;
@@ -446,6 +457,8 @@ async function runOne(jobId, { dry, kind }) {
       const p = cfg.exchange.partners.find((x) => x.id === jobId);
       if (!p) return;
       await addLog(`— ${dry ? 'Проба обмена' : 'Обмен'}: ${p.name} —`);
+      await refreshNoPr();
+      if (isNoPr(p.url)) { await addLog(`«${p.name}» отмечен в каталоге как «не для пиара»: рекламы там нет, бот его не трогает.`, 'warn'); return; }
       await runExchange(p, { dry });
       return;
     }
@@ -458,6 +471,7 @@ async function runOne(jobId, { dry, kind }) {
 }
 
 async function status() {
+  await refreshNoPr();
   const cfg = await getConfig();
   const hist = await getHistory();
   const rt = await getRuntime();
