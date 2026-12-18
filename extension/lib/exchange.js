@@ -667,7 +667,16 @@ export async function publishExchange(prep, partner0, cfg, { dry = false, log, h
     const tplOur = cfg.templates[our.adTemplate];
     if (tplOur === undefined) return { status: 'error', error: `шаблон нашей рекламы «${our.adTemplate}» не найден`, extra };
     // «Простой» режим (adPlain): код рекламы вставлен как есть, без вариаций и переменных — скобки { } в нём не трогаем
-    const ourAd = our.adPlain ? tplOur.trim() : render(tplOur, vars);
+    const first = our.adPlain ? tplOur.trim() : render(tplOur, vars);
+    // Несколько листовок: первая — основной шаблон, остальные — our.adsExtra (код как есть). Бот разносит их по очереди.
+    const ads = [first, ...(our.adsExtra || []).map((a) => String(a || '').trim())].filter(Boolean);
+    let adIdx = 0;
+    if (ads.length > 1) {
+      const rt = await getRuntime();
+      adIdx = (Number(rt.adRotation) || 0) % ads.length;
+      await log(`    листовка ${adIdx + 1} из ${ads.length}`);
+    }
+    const ourAd = ads[adIdx] || first;
     const replyTpl = our.replyTemplate || DEFAULT_REPLY;
     const MARK = '\u0001AD\u0001';
     const message = render(replyTpl, { ...vars, our_ad: MARK, partner_ad_link: ourPostUrl || '(ссылка появится после публикации)' }).split(MARK).join(ourAd);
@@ -681,6 +690,7 @@ export async function publishExchange(prep, partner0, cfg, { dry = false, log, h
     const secs = Math.round((Date.now() - prep.started) / 1000);
     extra.seconds = secs; extra.pageLoads = tp.loads + to.loads;
     if (dry) return { status: r2.status === 'dry_run' ? 'dry_run' : r2.status, error: r2.error, extra };
+    if (r2.status === 'ok' && ads.length > 1) { const rt = await getRuntime(); await patchRuntime({ adRotation: ((Number(rt.adRotation) || 0) + 1) % 1e6 }); }
     if (r2.status === 'ok') { await hooks.after(parHost); await log(`    готово: страниц ${extra.pageLoads}; подготовка ${Math.round((prep.prepMs || 0) / 1000)} с, публикация ${Math.round((Date.now() - tPub) / 1000)} с (с паузами)`); return { status: 'ok', postUrl: r2.postUrl, extra }; }
     return { status: r2.status, error: `у партнёра: ${r2.error || ''}`, extra };
   } catch (e) {
