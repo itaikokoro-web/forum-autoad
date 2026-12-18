@@ -428,6 +428,9 @@ dialog::backdrop{background:rgba(26,29,43,.45);backdrop-filter:blur(2px)}
    <div class="bar"><button id="clearBlocks2">Сбросить все паузы</button></div>
    <p class="hint">Бот не обходит капчу и ничего не регистрирует.</p>
   </div>
+  <div class="card" id="scoutCard" data-sg="data" style="display:none"><b>Разведка новых форумов</b>
+   <p class="hint">Раз в неделю бот читает рекламные темы самых посещаемых форумов каталога, находит незнакомые форумы и снимает у них «посетили за сутки». Результат — в кабинете, раздел «Разведка». Запросы идут медленно, по одному, и ждут, пока бот не занят обменом.</p>
+   <div class="bar"><button id="scoutGo">Разведать сейчас</button><span class="hint" id="scoutInfo"></span></div></div>
   <div class="card" data-sg="data"><b>Резервная копия</b>
    <p class="hint">Все настройки, партнёры и шаблоны в одном файле. В файле лежат пароли, не передавайте его другим.</p>
    <div class="bar"><button id="export">Сохранить настройки в файл</button><button id="import">Загрузить из файла</button><input type="file" id="file" accept=".json" style="display:none"></div>

@@ -1,5 +1,5 @@
 import { CATALOG as BASE, CATALOG_META } from './lib/catalog.js';
-import { applyCatalogPatch } from './lib/cloud.js';
+import { applyCatalogPatch, effectivePatch } from './lib/cloud.js';
 import { unfitLocked } from './lib/schedule.js';
 // рабочая копия каталога: базовый список + правки из админ-кабинета
 const CATALOG = BASE.slice();
@@ -62,13 +62,13 @@ export function initCatalog(getCfg, save, renderPartners, uid) {
   let unfit = {};
   const loadUnfit = async () => { unfit = (await getRuntime()).unfit || {}; };
   const applyPatch = async () => {   // правки каталога из админ-кабинета
-    const patch = (((await getRuntime()).cloud || {}).settings || {}).catalog_patch;
+    const patch = effectivePatch(await getRuntime());
     const next = applyCatalogPatch(BASE, patch);
     CATALOG.length = 0; CATALOG.push(...next); HAY.clear(); for (const i of CATALOG) HAY.set(i.id, hayOf(i));
     $('catMeta').textContent = `Каталог: ${CATALOG.length} форумов · обновлён ${CATALOG_META.updated} (по каталогу Маяка)`;
   };
   Promise.all([loadUnfit(), applyPatch()]).then(() => draw());
-  chrome.storage.onChanged.addListener((ch) => { if (ch.runtime && JSON.stringify(((ch.runtime.newValue || {}).cloud || {}).settings) !== JSON.stringify(((ch.runtime.oldValue || {}).cloud || {}).settings)) applyPatch().then(() => draw()); if (ch.runtime) { const nv = (ch.runtime.newValue || {}).unfit || {}; if (JSON.stringify(nv) !== JSON.stringify(unfit)) { unfit = nv; drawResults(); } } });
+  chrome.storage.onChanged.addListener((ch) => { if (ch.runtime && (JSON.stringify(((ch.runtime.newValue || {}).cloud || {}).settings) !== JSON.stringify(((ch.runtime.oldValue || {}).cloud || {}).settings) || ((ch.runtime.newValue || {}).cloudTopics || {}).ts !== ((ch.runtime.oldValue || {}).cloudTopics || {}).ts)) applyPatch().then(() => draw()); if (ch.runtime) { const nv = (ch.runtime.newValue || {}).unfit || {}; if (JSON.stringify(nv) !== JSON.stringify(unfit)) { unfit = nv; drawResults(); } } });
 
   // ---------- вкладки жанров
   function drawGenres() {

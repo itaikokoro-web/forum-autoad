@@ -4,7 +4,7 @@ import { guessEngine } from './lib/engines.js';
 import { initCatalog } from './catalog_ui.js';
 import { explain } from './explain.js';
 import { accountInfo, signIn, signUp, signOut, authFetch } from './lib/account.js';
-import { CLOUD, noPrHosts } from './lib/cloud.js';
+import { CLOUD, noPrHosts, effectivePatch } from './lib/cloud.js';
 import { unfitLocked } from './lib/schedule.js';
 import { CATALOG } from './lib/catalog.js';
 import { startOmen } from './wishes.js';
@@ -109,7 +109,7 @@ async function renderPartners() {
     sk.appendChild(ln);
   }
   // форумы «не для пиара» (пометка в каталоге или из админ-кабинета): бот их пропускает
-  const np = noPrHosts(CATALOG, ((rt.cloud || {}).settings || {}).catalog_patch);
+  const np = noPrHosts(CATALOG, effectivePatch(rt));
   const npList = ps.filter((p) => { try { return np.has(new URL(p.url).host.replace(/^www\./, '').toLowerCase()); } catch { return false; } });
   if (npList.length) {
     const ln = document.createElement('div');
@@ -191,7 +191,7 @@ async function renderPartners() {
   $('tFailed').textContent = failed; $('tFailedTile').classList.toggle('bad', failed > 0);
 }
 let blockedCache = { np: new Set(), unfit: {} };
-async function refreshBlocked() { const rt = await getRuntime(); blockedCache = { np: noPrHosts(CATALOG, ((rt.cloud || {}).settings || {}).catalog_patch), unfit: rt.unfit || {} }; }
+async function refreshBlocked() { const rt = await getRuntime(); blockedCache = { np: noPrHosts(CATALOG, effectivePatch(rt)), unfit: rt.unfit || {} }; }
 function blockedHost(h) {
   if (blockedCache.np.has(h)) { const i = CATALOG.find((x) => [x.url, ...String(x.alt || '').split(/\s+/)].filter(Boolean).some((v) => { try { return new URL(v).host.replace(/^www\./, '').toLowerCase() === h; } catch { return false; } })); return 'форум помечен в каталоге «не для пиара»' + (i && i.noPrReason ? ` (${i.noPrReason})` : ''); }
   const uf = blockedCache.unfit[h]; if (unfitLocked(uf)) return `бот проверил его и убрал: ${uf.label}`;
@@ -319,6 +319,19 @@ $('adAdd').onclick = () => {
   save(); renderAdsExtra();
   const tas = $('adsExtra').querySelectorAll('textarea'); tas[tas.length - 1]?.focus();
 };
+
+// ---------- разведка (включается в кабинете для отдельных установок)
+async function renderScout() {
+  const rt = await getRuntime(); const l = (((rt.cloud || {}).settings || {}).scout_installs);
+  const on = Array.isArray(l) && rt.cloudId && l.includes(rt.cloudId);
+  $('scoutCard').style.display = on ? '' : 'none'; if (!on) return;
+  const sc = rt.scout || {};
+  $('scoutInfo').textContent = sc.running ? 'идёт разведка… итоги появятся в журнале' : sc.last ? `последняя: ${new Date(sc.last).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · проверено ${sc.checked || 0}, живых ${sc.live || 0}${sc.error ? ' · ошибка: ' + sc.error : ''}` : (sc.error ? 'ошибка: ' + sc.error : 'ещё не запускалась');
+  $('scoutGo').disabled = !!sc.running;
+}
+$('scoutGo').onclick = () => { send({ type: 'scoutNow' }); $('scoutGo').disabled = true; $('scoutInfo').textContent = 'идёт разведка… итоги появятся в журнале'; };
+chrome.storage.onChanged.addListener((ch) => { if (ch.runtime && JSON.stringify((ch.runtime.newValue || {}).scout) !== JSON.stringify((ch.runtime.oldValue || {}).scout)) renderScout(); });
+renderScout();
 
 // ---------- обновления
 function showUpd(u) {

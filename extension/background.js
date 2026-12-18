@@ -7,9 +7,10 @@ import { Tabber } from './lib/runner.js';
 import { executeJob, sleep, clearBlockRules } from './lib/runner.js';
 clearBlockRules();
 import { render, hash } from './lib/spintax.js';
-import { cloudPing, cloudReport, cloudGate } from './lib/cloud.js';
+import { cloudPing, cloudReport, cloudGate, cloudTopicsSync, cloudTopicsReport, cloudThreadFor, effectivePatch } from './lib/cloud.js';
+import { scoutTick, scoutRun } from './lib/scout.js';
 // форумы «не для пиара» (каталог + админ-кабинет) — обновляем перед каждым выбором партнёров
-async function refreshNoPr() { try { const rt = await getRuntime(); setNoPr(noPrHosts(CATALOG, ((rt.cloud || {}).settings || {}).catalog_patch)); } catch {} }
+async function refreshNoPr() { try { const rt = await getRuntime(); setNoPr(noPrHosts(CATALOG, effectivePatch(rt))); } catch {} }
 
 let busy = false;
 let stopRequested = false;
@@ -86,8 +87,10 @@ async function ensureAlarm() {
   const a = await chrome.alarms.get('tick');
   if (!a) chrome.alarms.create('tick', { periodInMinutes: 1, delayInMinutes: 0.2 });
 }
-async function cloudTick(force) {   // отметка в админ-кабинете: при запуске и раз в 3 часа
+async function cloudTick(force) {   // отметка в админ-кабинете: при запуске и раз в 3 часа; общая карта тем — раз в 6 часов
   try { const c = (await getRuntime()).cloud; if (force || !c || !c.ts || Date.now() - c.ts > 3 * 3600e3) await cloudPing(); } catch {}
+  try { await cloudTopicsSync(!!force); } catch {}
+  try { if (!busy) scoutTick(() => busy); } catch {}
 }
 cloudTick(false);
 chrome.alarms.onAlarm.addListener((al) => { if (al.name === 'tick') { tick(); autoUpdateCheck(false); cloudTick(false); } });
@@ -246,7 +249,7 @@ async function runExchange(partner, { dry = false, prepP = null, ourTab = null }
       await patchRuntime({ ourPauseSec: next, nextAllowed: { ...r.nextAllowed, [h]: Date.now() + next * 1000 } });
     },
   };
-  const state = (rt0.exchangeState || {})[partner.id], discovered = (rt0.discovered || {})[partner.id];
+  const state = (rt0.exchangeState || {})[partner.id], discovered = (rt0.discovered || {})[partner.id] || cloudThreadFor(rt0, partner.url);
   let res; let t0 = Date.now(); let prepMs = 0;
   if (prepP) {
     const prep = await prepP;
@@ -368,7 +371,7 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
     const startPrep = async (p, cfg, rt) => {
       const prepP = prepareExchange(p, cfg, {
         dry, log: (t, l) => addLog(t, l),
-        state: (rt.exchangeState || {})[p.id], discovered: (rt.discovered || {})[p.id], adCache: rt.adCache,
+        state: (rt.exchangeState || {})[p.id], discovered: (rt.discovered || {})[p.id] || cloudThreadFor(rt, p.url), adCache: rt.adCache,
       }).catch((e) => ({ status: 'error', error: String(e?.message || e), extra: {} }));
       pipe.push({ p, prepP });
     };
@@ -423,6 +426,14 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
       const hh = (await getHistory()).filter((e) => e.kind === 'exchange' && e.ts >= runStart);
       const fails = hh.filter((e) => !['ok', 'dry_run'].includes(e.status)).map((e) => { const f = flagFor(e); return { host: e.host, code: f ? f.code : e.status, label: f ? f.label : String(e.error || e.status).slice(0, 120) }; });
       cloudReport({ dry, ok: okN, bad: badN, ms: Date.now() - runStart, partners: ((await getConfig()).exchange.partners || []).length, failures: fails });
+      // общая карта тем: где реклама работает (тема) и где её нет совсем
+      const PERM = new Set(['no_pr', 'no_thread', 'hidden', 'unsupported']);
+      const topics = [];
+      for (const e of hh) {
+        if ((e.status === 'ok' || e.status === 'dry_run') && e.thread) topics.push({ host: e.host, ok: true, thread: e.thread, title: e.threadTitle || null });
+        else { const f = flagFor(e); if (f && PERM.has(f.code)) topics.push({ host: e.host, ok: false, code: f.code, label: f.label }); }
+      }
+      cloudTopicsReport(topics);
     } catch {}
     await addLog(stopRequested ? 'Остановлено.' : `Готово. Обработано тем: ${n}${count ? `, удачных обменов: ${okN} из ${count}` : ''}. Остальное опубликуется по расписанию.`);
     if (n === 0 && !stopRequested && scope !== 'jobs') {
@@ -506,6 +517,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       case 'clearBlocks': await patchRuntime({ blockedUntil: {}, nextAllowed: {} }); await addLog('Паузы по форумам сброшены.'); sendResponse({ ok: true }); break;
       case 'status': sendResponse(await status()); break;
       case 'cloudPing': sendResponse(await cloudPing()); break;
+      case 'scoutNow': sendResponse(await scoutRun({ isBusy: () => busy, force: true })); break;
       default: sendResponse({ error: 'unknown' });
     }
   })();
