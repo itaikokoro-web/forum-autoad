@@ -239,6 +239,7 @@ dialog::backdrop{background:rgba(26,29,43,.45);backdrop-filter:blur(2px)}
 .face.back .bl{position:absolute;left:8px;top:6px;font:600 9px var(--sans);letter-spacing:.16em;color:#a9c7d1;text-transform:uppercase;background:rgba(26,29,43,.55);padding:2px 6px;border-radius:6px}
 .face.back:hover{border-color:#88bac8}
 .side{gap:30px;padding-top:22px}
+.side>*{flex-shrink:0} .side{overflow-y:auto;overflow-x:hidden;scrollbar-width:none} .side::-webkit-scrollbar{display:none}
 .omen{position:relative;margin:-14px 0 0;padding:12px 14px 12px;border-radius:16px;background:#3c4668;border:1px solid rgba(136,186,200,.28);box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer;transition:background .2s,border-color .2s;min-height:84px;display:flex;align-items:center}
 .omen::before{content:"";position:absolute;top:-8px;left:62%;width:14px;height:14px;background:#3c4668;border-left:1px solid rgba(136,186,200,.28);border-top:1px solid rgba(136,186,200,.28);transform:rotate(45deg);border-radius:3px 0 0 0}
 .omen:hover{border-color:rgba(136,186,200,.5)}

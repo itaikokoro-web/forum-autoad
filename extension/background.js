@@ -119,7 +119,7 @@ async function checkUpdate({ install = false, auto = false } = {}) {
     const out = { ok: false, cur, error: 'не удалось проверить: ' + (e?.message || e), ts: Date.now() };
     await patchRuntime({ update: out }); return out;
   }
-  const out = { ok: true, cur, latest: String(info.version || ''), notes: info.notes || '', has: newer(info.version || '0', cur), ts: Date.now() };
+  const out = { ok: true, cur, latest: String(info.version || ''), has: newer(info.version || '0', cur), ts: Date.now() };
   if (out.has && install) {
     if (busy) out.error = 'бот сейчас работает: обновлюсь, когда он закончит';
     else {

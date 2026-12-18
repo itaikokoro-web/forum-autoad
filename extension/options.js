@@ -278,9 +278,9 @@ function showUpd(u) {
   $('updInstall').style.display = 'none';
   if (!u) { add(' · ещё не проверяли'); return; }
   if (!u.ok) { add(' · ' + (u.error || 'ошибка проверки')); return; }
-  if (u.installing) add(` · ставлю ${u.installing}, расширение сейчас перезапустится…`);
-  else if (u.has) { add(` · доступна ${u.latest}` + (u.notes ? `: ${u.notes}` : '') + (u.error ? ` (${u.error})` : '')); $('updInstall').style.display = ''; }
-  else add(` · актуальная (на GitHub ${u.latest})`);
+  if (u.installing) add(" · ставлю обновление, расширение сейчас перезапустится…");
+  else if (u.has) { add(' · есть новая версия' + (u.error ? ` (${u.error})` : '')); $('updInstall').style.display = ''; }
+  else add(' · у вас последняя версия');
 }
 async function helperState() {
   const box = $('updHelper'); box.textContent = 'Проверяю помощник обновлений…';
