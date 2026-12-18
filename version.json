@@ -1,5 +1,5 @@
 {
-  "version": "1.27.3",
-  "notes": "форумы без возможности рекламы помечаются в каталоге и не добавляются в партнёры; точнее определяются сломанный PR-вход, закрытые и продолженные темы; повтор при антифлуде у партнёра",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.27.3/forum_autoad_ext.zip"
+  "version": "1.28.0",
+  "notes": "общая карта рекламных тем: найденные темы и форумы без рекламы видны всем; разведка новых форумов для кабинета",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.28.0/forum_autoad_ext.zip"
 }
