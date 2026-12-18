@@ -1,5 +1,10 @@
 import { hostOf } from './store.js';
 
+// Форумы «не для пиара»: остаются в каталоге, но бот их не рекламирует (встроенная пометка или из админ-кабинета)
+let NOPR = new Set();
+export function setNoPr(hosts) { NOPR = new Set([...(hosts || [])].map((h) => String(h).replace(/^www\./, '').toLowerCase())); }
+export const isNoPr = (url) => { try { return NOPR.has(hostOf(url).replace(/^www\./, '')); } catch { return false; } };
+
 export function tzParts(ts, tz) {
   const f = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const p = Object.fromEntries(f.formatToParts(new Date(ts)).map((x) => [x.type, x.value]));
@@ -83,6 +88,7 @@ export function nextWait(cfg, hist, runtime, now, exclude = new Set()) {
 export function dueExchange(cfg, partner, hist, now, pending = 0, { ignoreDaily = false, ignorePauses = false } = {}) {
   const s = cfg.settings;
   const host = hostOf(partner.url);
+  if (isNoPr(partner.url)) return 'не для пиара (пометка в каталоге)';
   // обмены считаем отдельно для каждого «нашего форума»: реклама форума А у партнёра не мешает рекламе форума Б
   const ourHost = hostOf((cfg.exchange && cfg.exchange.our && cfg.exchange.our.url) || '');
   const ourOf = (e) => e.ourHost || (e.ourPostUrl ? hostOf(e.ourPostUrl) : '');

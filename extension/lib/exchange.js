@@ -2,7 +2,7 @@
 // затем размещает нашу рекламу у партнёра со ссылкой на то, где стоит его реклама.
 import { ENGINES, CAPTCHA_SEL, forumBase, topicKey } from './engines.js';
 import { DEFAULT_CONFIG } from './store.js';
-import { topicTitleOnPage, topicSectionOnPage, codeTopicLinks, captureCopyButtons, topicIdOnPage, detectEngine, findCreds, findPrButton, clickPrButton, probeSession, fillLogin, submitLogin, readLoginResult, collectLinks, readCodeBlocks } from './pageprobe.js';
+import { topicTitleOnPage, topicSectionOnPage, codeTopicLinks, resolveSelfNick, captureCopyButtons, topicIdOnPage, detectEngine, findCreds, findPrButton, clickPrButton, probeSession, fillLogin, submitLogin, readLoginResult, collectLinks, readCodeBlocks } from './pageprobe.js';
 import { FetchPage } from './fetchpage.js';
 import { Tabber, openReply, sendReply, sleep, notify, navPromise, unblockTab } from './runner.js';
 import { getRuntime, patchRuntime } from './store.js';
@@ -18,6 +18,8 @@ const KW = [
   [/взаимн/i, 8],
   [/пиар|\bpr\b|\bpiar\b/i, 6],
   [/реклам|листовк|\bads?\b|\badv\b|advert|promo/i, 4],
+  // «почта †125 #2» в разделе «электронная почта» (FUNERAL RAVE): слабый признак — внутриигровую «совиную почту» отсеет проверка кода в первом сообщении
+  [/(^|[^а-яё])почт[аы]?([^а-яё]|$)/i, 3],
 ];
 // это не сама рекламная тема: поиск соигроков, баннерообмен, архив — всегда;
 // правила, шаблоны, заявки и т. п. — только если это главное в названии. «Ваша реклама #12 + правила» — рекламная тема
@@ -25,7 +27,7 @@ const KW = [
 // Партнёрские темы (заключение партнёрства, «Наши партнёры», союзы, сотрудничество) — НИКОГДА, только рекламные.
 export const PARTNER_RE = /(партн[её]р|партнер|заключени|союз|сотрудничеств|affiliat|partner)/i;
 const HARD_BAD = /(поиск\s+партн|соигрок|заключени|баннерообмен|обмен[а-яё]*\s+баннер|88\s*[xх×]\s*31|кнопк|архив)/i;
-const SOFT_BAD = /(правил|шаблон|инструкц|как\s+(разместить|сделать)|заявк|статист|обсуждени|отзыв|оффтоп|вопрос)/i;
+const SOFT_BAD = /(правил|шаблон|инструкц|как\s+(разместить|сделать)|заявк|статист|обсуждени|отзыв|оффтоп|вопрос|заказ)/i;   // «заказать рекламу» — платная реклама, не обмен
 const kwScore = (t) => KW.reduce((m, [re, w]) => (re.test(t) ? Math.max(m, w) : m), 0);
 const softOk = (t) => { const m = t.match(SOFT_BAD); if (!m) return true; const head = t.slice(0, m.index); return kwScore(head) >= 8 || (kwScore(head) >= 4 && /[#№]\s*\d+|\(\d+\)/.test(head)); };
 const isBad = (t) => HARD_BAD.test(t) || !softOk(t);
@@ -131,11 +133,20 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
   const probeArgs = { captchaSel: CAPTCHA_SEL, loginProbe: eng.loginProbe, loginForm: eng.loginForm, userBox: eng.userBox, nickSel: eng.nickSel || '', nick: who.nick, nick2: learned };
   const verify = cfg.settings.verifyNick !== false && !!who.nick;
   let good = makeGood(who, learned, verify);
+  // ник в шапке не виден (своё оформление): узнаём его из своего профиля, чтобы не выходить из уже вошедшего PR-аккаунта
+  const probe = async () => {
+    const r = await t.run(probeSession, probeArgs);
+    if (r.loggedIn && !r.selfNick && !r.nickFound) {
+      const n = await t.run(resolveSelfNick, {}).catch(() => '');
+      if (n) { r.selfNick = n; r.nickFound = [who.nick, learned].filter(Boolean).some((x) => sameNick(x, n)); }
+    }
+    return r;
+  };
   await t.open(base + '/');
-  let s = await t.run(probeSession, probeArgs);
+  let s = await probe();
   if (s.captcha) {
     if (!(await waitCaptcha(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: `защита от ботов на «${who.name}»: проверку не прошли` };
-    await t.open(base + '/'); s = await t.run(probeSession, probeArgs);
+    await t.open(base + '/'); s = await probe();
   }
   if (good(s)) { if (s.selfNick) await log(`«${who.name}»: уже вошёл как ${s.selfNick}.`); return null; }
   // 1) Кнопка «PR-вход» на форуме: сама входит под PR-аккаунтом, пароль не нужен.
@@ -152,15 +163,16 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
     if (!btn) continue;
     await log(`«${who.name}»: нажимаю кнопку «${btn.label}»${btn.href ? ' (' + btn.href.slice(0, 80) + ')' : ''}.`);
     const navPr = navPromise(t.id, cfg.settings.navTimeoutSec * 1000, null); await navPr.ready;
-    await t.run(clickPrButton, {});
+    // нажимаем в мире самой страницы: ссылки вида javascript:pr_login() из изолированного мира срабатывают не везде (Аркхейм)
+    try { await t.run(clickPrButton, {}, 'MAIN'); } catch { await t.run(clickPrButton, {}); }
     try { await navPr.promise; } catch { /* javascript:-кнопка могла войти без перехода: проверим по странице */ }
     let ok = null;
     for (let i = 0; i < 6 && !ok; i++) {
-      try { const r = await t.run(probeSession, probeArgs); if (r.captcha) { if (!(await waitCaptcha(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: `капча при PR-входе на «${who.name}»: проверку не прошли` }; continue; } if (r.loggedIn) ok = r; } catch {}
+      try { const r = await probe(); if (r.captcha) { if (!(await waitCaptcha(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: `капча при PR-входе на «${who.name}»: проверку не прошли` }; continue; } if (r.loggedIn) ok = r; } catch {}
       if (!ok) await sleep(1000);
     }
     if (ok) s = ok;
-    else { await t.open(base + '/'); s = await t.run(probeSession, probeArgs); }
+    else { await t.open(base + '/'); s = await probe(); }
     if (s.loggedIn) {
       if (s.selfNick) { const rt = await getRuntime(); await patchRuntime({ prNicks: { ...(rt.prNicks || {}), [host]: s.selfNick } }); good = makeGood(who, s.selfNick, verify); }
       await log(`«${who.name}»: вошёл через PR-вход${s.selfNick ? ' как ' + s.selfNick : ''}.`); return null;
@@ -182,7 +194,7 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
     if (!cr) return { status: 'login_failed', noPr: true, error: `на «${who.name}» нет PR-входа: нет кнопки PR-входа, логин и пароль PR-аккаунта на форуме не опубликованы и в карточке не указаны — форум пропускается` };
     who = { ...who, nick: cr.login, password: cr.pass, _published: true };
     probeArgs.nick = cr.login; good = makeGood(who, learned, verify);
-    await t.open(base + '/'); s = await t.run(probeSession, probeArgs);
+    await t.open(base + '/'); s = await probe();
     if (good(s)) return null;
   }
   if (s.loggedIn) {
@@ -196,10 +208,10 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
     filled = await t.run(fillLogin, { userSel: eng.loginUser, passSel: eng.loginPass, user: who.nick, pass: who.password });
   }
   if (!filled) {   // формы нет — возможно, мы уже вошли (форум не показывает форму вошедшим): проверяем ещё раз
-    try { await t.open(base + '/'); const s2 = await t.run(probeSession, probeArgs); if (good(s2)) { await log(`«${who.name}»: уже вошли${s2.selfNick ? ' как ' + s2.selfNick : ''}.`); return null; } } catch {}
+    try { await t.open(base + '/'); const s2 = await probe(); if (good(s2)) { await log(`«${who.name}»: уже вошли${s2.selfNick ? ' как ' + s2.selfNick : ''}.`); return null; } } catch {}
     return { status: 'login_failed', error: `не нашёл форму входа на «${who.name}»` };
   }
-  const pre = await t.run(probeSession, probeArgs);
+  const pre = await probe();
   if (pre.captcha) {
     if (cfg.settings.captchaMode === 'skip') return { status: 'captcha', error: `капча при входе на «${who.name}»` };
     if (!(await loginByHuman(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: 'капчу при входе не решили вовремя' };
@@ -212,10 +224,10 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
     try { const r = await t.run(readLoginResult, {}); await log(`    ответ сайта после входа: ${r.url} · «${r.title}» · ${r.text.slice(0, 160)}`); } catch {}
   }
   await t.open(base + '/');
-  s = await t.run(probeSession, probeArgs);
+  s = await probe();
   if (s.captcha) {
     if (!(await waitCaptcha(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: `капча после входа на «${who.name}»: проверку не прошли` };
-    await t.open(base + '/'); s = await t.run(probeSession, probeArgs);
+    await t.open(base + '/'); s = await probe();
   }
   if (good(s) || (who._published && s.loggedIn && !s.selfNick)) {
     await log(`«${who.name}»: вошёл как ${s.selfNick || who.nick}.`);
@@ -483,11 +495,13 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
           partnerAd = c.text; if (c.title) extra.partnerTitle = c.title;
           await log(`    беру запомненный код рекламы (скопирован ${Math.max(1, Math.round((Date.now() - c.ts) / 60000))} мин назад), страницу не загружаю.`);
         } else {
-          let r = await readPartnerAd(tp, partner, ePar, threadUrl, cfg);
+          // тема удалена или переехала: форум отдаёт пустую страницу ошибки — это «тема недоступна», а не «форум не открывается»
+          const safeRead = async () => { try { return await readPartnerAd(tp, partner, ePar, threadUrl, cfg); } catch (e) { return { error: `не найдена страница темы (${String(e?.message || e).slice(0, 120)})` }; } };
+          let r = await safeRead();
           if (r.error && !r.partnerTopic) {   // возможно, раздел виден только после входа
             const la = await ensureLogin(tp, { ...partner, url: forumBase(threadUrl, parBase) || parBase }, ePar, cfg, log, { pages: [threadUrl] });
             if (la) return { ...la, extra };
-            r = await readPartnerAd(tp, partner, ePar, threadUrl, cfg);
+            r = await safeRead();
           }
           if (r.error && carried && /нет блока «код/i.test(r.error)) {   // код взяли в отдельной теме (закрытой для ответов) — публикуем его здесь
             await log(`    в этой теме кода нет — беру код рекламы из темы ${carried.from}`);
@@ -511,7 +525,8 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
       const sp = await sessionCheck(who, ePar, cfg);
       const openPar = () => openReply(tp, { base: who.url, eng: ePar, threadUrl, label: partner.name, cfg, who,
         ensure: () => ensureLogin(tp, who, ePar, cfg, log, { pages: [threadUrl] }), ...sp });
-      const readyPar = await openPar();
+      let readyPar;
+      try { readyPar = await openPar(); } catch (e) { readyPar = { status: 'error', error: `не найдена страница ответа (${String(e?.message || e).slice(0, 120)})` }; }
       if (readyPar.status === 'ready') {   // последняя проверка перед публикацией: тема не партнёрская
         const tt = extra.partnerTitle || await tp.run(topicTitleOnPage, { site: partner.name }).catch(() => '');
         if (tt && !extra.partnerTitle) extra.partnerTitle = tt.slice(0, 200);

@@ -254,7 +254,11 @@ export function findPrButton(a) {
     if (custom && label.toLowerCase().includes(custom)) sc = 100;
     list.push({ el, label: label.slice(0, 40), sc, len: label.length });
   }
-  for (const el of document.querySelectorAll("a, button, input[type=button], input[type=submit], [role=button], [onclick]")) {
+  // пункты меню без ссылки (Angular/Vue-шапки: <li><span>PR LOGIN</span></li>) — только с явной надписью про PR-вход
+  const menuItems = [...document.querySelectorAll('li, span, div')].filter((el) => el.children.length <= 2 && !el.closest('a, button')
+    && strong.test((el.textContent || '').replace(/\s+/g, ' ').trim()) && (el.textContent || '').trim().length <= 30
+    && !el.querySelector('a[href]:not([href^="javascript"]):not([href="#"]), button'));
+  for (const el of [...document.querySelectorAll("a, button, input[type=button], input[type=submit], [role=button], [onclick]"), ...menuItems]) {
     const label = ((el.value || '') + ' ' + (el.textContent || '') + ' ' + (el.title || '') + ' ' + (el.getAttribute('aria-label') || '')).replace(/\s+/g, ' ').trim();
     if (!label || label.length > 60) continue;
     const hidden = !vis(el);   // кнопка может сидеть в свёрнутом меню: такую берём, только если надпись явно про PR-вход
@@ -532,4 +536,25 @@ export function findOwnPost(a) {
     return { found: true, url: perma ? perma.href : (id ? location.href.split('#')[0] + '#' + id : location.href), author: ((p.querySelector(a.authorSel || '.username') || {}).textContent || '').trim() };
   }
   return { found: false, posts: posts.length };
+}
+
+// Свой ник, когда шапка форума его не показывает (своё оформление, как у Rift): открываем свой профиль и читаем имя там
+export async function resolveSelfNick() {
+  const as = [...document.querySelectorAll('a[href]')];
+  const link = as.find((a) => /^(мой\s+)?(профиль|profile|my profile)$/i.test((a.textContent || '').trim()))
+    || as.find((a) => /member\.php\?action=profile(?![^#]*uid=)|\/account\/?$|ucp\.php\?i=ucp_profile/.test(a.getAttribute('href') || ''));
+  if (!link) return '';
+  try {
+    const r = await fetch(link.href, { credentials: 'include' });
+    const b = await r.arrayBuffer(); const ct = r.headers.get('content-type') || '';
+    let cs = (ct.match(/charset=([\w-]+)/i) || [])[1];
+    if (!cs) cs = (new TextDecoder('latin1').decode(b.slice(0, 3000)).match(/charset=["']?([\w-]+)/i) || [])[1] || 'utf-8';
+    const d = new DOMParser().parseFromString(new TextDecoder(cs).decode(b), 'text/html');
+    for (const sel of ['.largetext strong', 'span.largetext', '#viewprofile h2 span', '#profile-name', 'h1.memberHeader-name', '.memberHeader-name', '#username_logged_in .username', '.profile-name']) {
+      const e = d.querySelector(sel); const t = e ? (e.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      if (t && t.length <= 40 && !/^(профиль|profile)$/i.test(t)) return t;
+    }
+    const m = (d.title || '').match(/(?:профиль(?:\s+пользователя)?|profile(?:\s+of)?)\s*[:\-–—]?\s*([^|\-–—]{1,40})\s*$/i);
+    return m ? m[1].trim() : '';
+  } catch { return ''; }
 }

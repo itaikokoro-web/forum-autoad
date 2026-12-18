@@ -76,6 +76,14 @@ export async function cloudGate(log = addLog) {
 }
 
 // Правки каталога из кабинета: hide — скрыть адреса, add — новые форумы, edit — поправить поля по адресу
+// Хосты «не для пиара»: из встроенного каталога (noPr) и из админ-кабинета (catalog_patch.nopr / edit.noPr)
+export function noPrHosts(list, patch) {
+  const host = (u) => { try { return new URL(/^https?:/.test(u) ? u : 'https://' + u).host.replace(/^www\./, '').toLowerCase(); } catch { return String(u || '').toLowerCase(); } };
+  const out = new Set();
+  for (const i of applyCatalogPatch(list, patch)) if (i.noPr) for (const u of [i.url, ...String(i.alt || '').split(/\s+/).filter(Boolean)]) out.add(host(u));
+  for (const h of ((patch && patch.nopr) || [])) out.add(host(h));
+  return out;
+}
 export function applyCatalogPatch(list, patch) {
   if (!patch || typeof patch !== 'object') return list;
   const host = (u) => { try { return new URL(/^https?:/.test(u) ? u : 'https://' + u).host.replace(/^www\./, '').toLowerCase(); } catch { return String(u || '').toLowerCase(); } };
@@ -87,7 +95,10 @@ export function applyCatalogPatch(list, patch) {
     const hs = hosts(i);
     if (hs.some((h) => hide.has(h))) continue;
     const e = hs.map((h) => edit[h]).find(Boolean);
-    out.push(e ? { ...i, ...e, id: i.id } : i);
+    const np = (patch.nopr || []).map(host).some((h) => hs.includes(h));
+    const ok = (patch.pr_ok || []).map(host).some((h) => hs.includes(h));   // админ снял встроенную пометку
+    const v = e ? { ...i, ...e, id: i.id } : i;
+    out.push(np ? { ...v, noPr: true } : ok ? { ...v, noPr: false } : v);
   }
   const have = new Set(out.flatMap(hosts));
   let n = 0;
