@@ -63,7 +63,7 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
   <div class="brand" style="display:flex;align-items:center;gap:10px"><img src="raven.svg" alt="" style="width:40px;height:40px;flex:none"><div><b>Ворон</b><small>кабинет разработчика</small></div></div>
   <nav id="nav">
    <button data-t="users" class="on">Пользователи</button><button data-t="accounts">Аккаунты</button><button data-t="fb">Обратная связь <em id="aFbBadge" class="nb" style="font-style:normal"></em></button><button data-t="stats">Статистика</button>
-   <button data-t="cat">Каталог</button><button data-t="ann">Объявления</button><button data-t="ban">Баннеры</button><button data-t="set">Доступ и подписка</button>
+   <button data-t="cat">Каталог</button><button data-t="scout">Разведка и карта тем</button><button data-t="ann">Объявления</button><button data-t="ban">Баннеры</button><button data-t="set">Доступ и подписка</button>
   </nav>
   <div class="side-foot"><div id="who"></div><button class="sm" id="logout" style="margin-top:10px">Выйти</button></div>
  </aside>
@@ -122,6 +122,19 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
     <div class="bar" style="margin-top:16px"><button id="cAdd">Добавить в список</button></div>
     <table style="margin-top:14px"><tbody id="cAdded"></tbody></table></div>
    <details class="card"><summary><b>Правка полей (для опытных)</b></summary><p class="hint">JSON: адрес форума → поля, которые нужно заменить. Например: {"amantes.rusff.me": {"genre": "мистика", "comment": "лучший PR"}}</p><textarea id="cEdit" rows="8"></textarea></details>
+  </section>
+
+  <section id="s-scout">
+   <div class="page-h"><div><h2>Разведка и карта тем</h2><p>Новые форумы, которые нашли установки-разведчики, и общая карта рекламных тем всех пользователей. Нужно обновление базы <code>update_1_28.sql</code>.</p></div>
+    <div class="bar"><button id="scReload">Обновить</button></div></div>
+   <div class="card"><b>Новые форумы</b> <span class="hint">· найдены в рекламных темах хабов; «в сутки» — счётчик «посетили за сутки» на главной</span>
+    <div class="bar" style="margin:12px 0"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="scAll" style="width:auto"> показать и мёртвые (меньше 4 в сутки, счётчик скрыт)</label></div>
+    <div style="overflow:auto"><table><thead><tr><th>Форум</th><th>В сутки</th><th>Онлайн</th><th>Упоминаний</th><th>Где замечен</th><th>Проверен</th><th></th></tr></thead><tbody id="scBody"></tbody></table></div></div>
+   <div class="card"><b>Карта рекламных тем</b> <span class="hint">· тема — последняя, где прошёл обмен у кого-то из пользователей; «рекламы нет» — подтвердили 2 установки или отмечено здесь</span>
+    <div class="bar" style="margin:12px 0"><input id="tmQ" placeholder="поиск по адресу" style="width:260px"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="tmBad" style="width:auto"> только «рекламы нет»</label></div>
+    <div style="overflow:auto"><table><thead><tr><th>Форум</th><th>Тема</th><th>Обменов</th><th>Последний</th><th>Отметки «нет рекламы»</th><th></th></tr></thead><tbody id="tmBody"></tbody></table></div></div>
+   <div class="card"><b>Установки-разведчики</b><p class="hint">ID установок (по одному в строке), которые раз в неделю ищут новые форумы. ID — в расширении: «Настройки» → «Аккаунт». Достаточно одной вашей установки. Разведка идёт медленно и не мешает обменам.</p>
+    <textarea id="scIds" rows="3"></textarea><div class="bar" style="margin-top:10px"><button class="pri" id="scIdsSave">Сохранить</button></div></div>
   </section>
 
   <section id="s-ann">
@@ -229,7 +242,7 @@ $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); 
 document.querySelectorAll('#nav button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === 's-' + b.dataset.t));
-  ({ users: loadUsers, accounts: loadAccounts, fb: loadFb, stats: loadStats, cat: loadCat, ann: loadAnn, ban: loadBan, set: loadSet })[b.dataset.t]();
+  ({ users: loadUsers, accounts: loadAccounts, fb: loadFb, stats: loadStats, cat: loadCat, scout: loadScout, ann: loadAnn, ban: loadBan, set: loadSet })[b.dataset.t]();
 });
 
 // ---------- пользователи
@@ -479,6 +492,60 @@ $('cSave').onclick = async () => {
 };
 async function noPrHost(h) { const p = { add: [], hide: [], edit: {}, nopr: [], ...(await getSetting('catalog_patch', {})) }; if (!(p.nopr || []).includes(h)) p.nopr = [...(p.nopr || []), h]; await putSetting('catalog_patch', p); toast('Помечен «не для пиара»: ' + h); }
 async function hideHost(h) { const p = { add: [], hide: [], edit: {}, ...(await getSetting('catalog_patch', {})) }; if (!p.hide.includes(h)) p.hide.push(h); await putSetting('catalog_patch', p); toast('Скрыт из каталога: ' + h); }
+
+
+// ---------- разведка и карта тем
+let scRows = [], tmRows = [], tmBad = [];
+async function loadScout() {
+  $('scIds').value = ((await getSetting('scout_installs', [])) || []).join('\n');
+  scRows = must(await sb.from('forum_suggest').select('*').eq('status', 'new').order('daily', { ascending: false, nullsFirst: false }).limit(1000));
+  tmRows = must(await sb.from('topic_map').select('*').order('updated_at', { ascending: false }).limit(5000));
+  tmBad = must(await sb.from('topic_map_bad').select('host,install_id,code,label,ts').limit(20000));
+  drawScout(); drawTm();
+}
+function drawScout() {
+  const all = $('scAll').checked; const rows = scRows.filter((r) => all || (r.daily || 0) >= 4);
+  $('scBody').innerHTML = rows.map((r) => `<tr><td><b style="font-weight:500">${esc(r.name || r.host)}</b><small><a href="${esc(r.url || 'https://' + r.host)}" target="_blank" rel="noreferrer">${esc(r.host)}</a></small></td>
+    <td><b>${r.daily ?? '—'}</b></td><td>${r.online ?? '—'}</td><td>${r.mentions}</td><td><small>${esc(r.seen_in || '')}</small></td><td><small>${ago(r.last_check)}</small></td>
+    <td style="text-align:right;white-space:nowrap"><button class="sm pri" data-add="${esc(r.host)}">В каталог</button> <button class="sm" data-rej="${esc(r.host)}">Отклонить</button></td></tr>`).join('')
+    || `<tr><td class="hint" colspan="7">${scRows.length ? 'Живых новых форумов нет — включите «показать и мёртвые».' : 'Пока пусто: добавьте ID установки-разведчика ниже и подождите неделю или нажмите в расширении «Разведать сейчас».'}</td></tr>`;
+  $('scBody').querySelectorAll('[data-add]').forEach((b) => b.onclick = async () => {
+    const r = scRows.find((x) => x.host === b.dataset.add); if (!r) return;
+    const genre = prompt(`Жанр для «${r.name || r.host}» (можно оставить пустым):`, ''); if (genre === null) return;
+    const p = { add: [], hide: [], edit: {}, nopr: [], pr_ok: [], ...(await getSetting('catalog_patch', {})) };
+    if (!(p.add || []).some((a) => (a.url || '').includes(r.host))) p.add = [...(p.add || []), { name: r.name || r.host, url: r.url || 'https://' + r.host, genre: genre.trim() || 'без категории',
+      visits: r.daily ?? null, comment: `разведка ${new Date(r.last_check).toLocaleDateString('ru-RU')}: ${r.daily ?? '?'} аккаунтов за сутки` }];
+    await putSetting('catalog_patch', p);
+    must(await sb.from('forum_suggest').update({ status: 'added' }).eq('host', r.host));
+    scRows = scRows.filter((x) => x.host !== r.host); drawScout(); toast('Добавлен в каталог: ' + r.host);
+  });
+  $('scBody').querySelectorAll('[data-rej]').forEach((b) => b.onclick = async () => {
+    must(await sb.from('forum_suggest').update({ status: 'rejected' }).eq('host', b.dataset.rej));
+    scRows = scRows.filter((x) => x.host !== b.dataset.rej); drawScout();
+  });
+}
+function drawTm() {
+  const q = $('tmQ').value.trim().toLowerCase(); const onlyBad = $('tmBad').checked;
+  const badOf = (m) => tmBad.filter((b) => b.host === m.host && (!m.last_ok || new Date(b.ts) > new Date(m.last_ok)));
+  const rows = tmRows.map((m) => ({ m, bad: badOf(m) })).filter(({ m, bad }) => (!q || m.host.includes(q)) && (!onlyBad || (m.pinned_status && m.pinned_status !== 'ok') || (bad.length >= 2 && m.pinned_status !== 'ok')));
+  const st = (m, bad) => m.pinned_status === 'ok' ? '<span class="hint">снято вручную</span>' : m.pinned_status ? `<b style="color:var(--bad)">${m.pinned_status === 'no_pr' ? 'нет PR-входа' : 'нет темы'} (вручную)</b>`
+    : bad.length ? `<span style="color:${bad.length >= 2 ? 'var(--bad)' : 'inherit'}">${bad.length} уст.: ${esc(bad[0].label || bad[0].code)}</span>` : '—';
+  $('tmBody').innerHTML = rows.slice(0, 500).map(({ m, bad }) => { const t = m.pinned_thread || m.thread; return `<tr><td><b style="font-weight:500">${esc(m.host)}</b>${m.note ? `<small>${esc(m.note)}</small>` : ''}</td>
+    <td>${t ? `<a href="${esc(t)}" target="_blank" rel="noreferrer">${esc(m.title || t.replace(/^https?:\/\/[^/]+/, ''))}</a>${m.pinned_thread ? ' <small>закреплена</small>' : ''}` : '—'}</td>
+    <td>${m.ok_count}</td><td><small>${ago(m.last_ok)}</small></td><td>${st(m, bad)}</td>
+    <td style="text-align:right;white-space:nowrap"><button class="sm" data-pin="${esc(m.host)}">Тема…</button> <button class="sm" data-ok="${esc(m.host)}">Реклама есть</button> <button class="sm danger" data-nopr="${esc(m.host)}">Нет рекламы</button>${m.pinned_status || m.pinned_thread ? ` <button class="sm" data-clr="${esc(m.host)}">Сброс</button>` : ''}</td></tr>`; }).join('')
+    || '<tr><td class="hint" colspan="6">Карта пока пустая: она заполняется после прогонов пользователей с версией 1.28.</td></tr>';
+  const upd = async (h, v, msg) => { must(await sb.from('topic_map').update({ ...v, updated_at: new Date().toISOString() }).eq('host', h)); const m = tmRows.find((x) => x.host === h); Object.assign(m, v); drawTm(); toast(msg); };
+  $('tmBody').querySelectorAll('[data-pin]').forEach((b) => b.onclick = () => { const m = tmRows.find((x) => x.host === b.dataset.pin); const t = prompt('Адрес рекламной темы для всех пользователей (пусто — снять закрепление):', m.pinned_thread || m.thread || ''); if (t === null) return; upd(m.host, { pinned_thread: t.trim() || null }, t.trim() ? 'Тема закреплена' : 'Закрепление снято'); });
+  $('tmBody').querySelectorAll('[data-ok]').forEach((b) => b.onclick = () => upd(b.dataset.ok, { pinned_status: 'ok' }, 'Отметка «нет рекламы» снята'));
+  $('tmBody').querySelectorAll('[data-nopr]').forEach((b) => b.onclick = () => { const n = prompt('Причина (увидят пользователи в каталоге):', 'нет PR-входа'); if (n === null) return; upd(b.dataset.nopr, { pinned_status: /тем/i.test(n) ? 'no_thread' : 'no_pr', note: n.trim() || null }, 'Помечен «нет рекламы»'); });
+  $('tmBody').querySelectorAll('[data-clr]').forEach((b) => b.onclick = () => upd(b.dataset.clr, { pinned_status: null, pinned_thread: null, note: null }, 'Ручные отметки сняты'));
+}
+$('scAll').onchange = drawScout; $('tmQ').oninput = drawTm; $('tmBad').onchange = drawTm; $('scReload').onclick = loadScout;
+$('scIdsSave').onclick = async () => {
+  const ids = [...new Set($('scIds').value.split(/\s+/).map((x) => x.trim()).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))];
+  await putSetting('scout_installs', ids); $('scIds').value = ids.join('\n'); toast(ids.length ? `Разведчиков: ${ids.length}. Включится при следующей связи расширения с кабинетом (до 3 часов).` : 'Разведка выключена');
+};
 
 // ---------- объявления
 async function loadAnn() {
