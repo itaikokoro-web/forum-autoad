@@ -234,7 +234,7 @@ function renderTpls(select) {
   }
   $('tplText').value = cfg.templates[curTpl];
   $('variants').textContent = `Вариантов в шаблоне: ${countVariants(cfg.templates[curTpl]).toLocaleString('ru-RU')}`;
-  if (cfg.exchange) { renderOur(); renderAdCode(); }
+  if (cfg.exchange) { renderOur(); renderAdCode(); renderAdsExtra(); }
 }
 $('tplText').addEventListener('input', () => { cfg.templates[curTpl] = $('tplText').value; $('variants').textContent = `Вариантов в шаблоне: ${countVariants($('tplText').value).toLocaleString('ru-RU')}`; saveSoon(); });
 $('vars').addEventListener('input', () => { cfg.variables = textToVars($('vars').value); saveSoon(); });
@@ -269,6 +269,35 @@ $('adCode').addEventListener('input', () => {
   $('adInfo').textContent = 'Текст отправляется ровно как написан.'; saveSoon();
   if (curTpl === o.adTemplate) { $('tplText').value = $('adCode').value; }
 });
+
+// дополнительные листовки (our.adsExtra): бот разносит их по очереди вместе с первой
+function renderAdsExtra() {
+  const o = cfg.exchange.our; const box = $('adsExtra'); box.innerHTML = '';
+  (o.adsExtra || []).forEach((t, i) => {
+    const row = document.createElement('div'); row.className = 'ad-extra';
+    const head = document.createElement('div'); head.className = 'ad-extra-h';
+    const lb = document.createElement('label'); lb.textContent = `Листовка ${i + 2}`;
+    const del = document.createElement('button'); del.className = 'danger'; del.textContent = 'Удалить';
+    del.onclick = () => { if ((o.adsExtra[i] || '').trim() && !confirm(`Удалить листовку ${i + 2}?`)) return; o.adsExtra.splice(i, 1); save(); renderAdsExtra(); };
+    head.append(lb, del);
+    const ta = document.createElement('textarea'); ta.rows = 7; ta.spellcheck = false; ta.value = t;
+    ta.placeholder = 'Ещё один вариант рекламы в BBCode: другой баннер, текст, оформление…';
+    ta.addEventListener('input', () => { o.adsExtra[i] = ta.value; saveSoon(); adRotInfo(); });
+    row.append(head, ta); box.appendChild(row);
+  });
+  adRotInfo();
+}
+async function adRotInfo() {
+  const o = cfg.exchange.our; const n = 1 + (o.adsExtra || []).filter((a) => String(a || '').trim()).length;
+  if (n < 2) { $('adRotInfo').textContent = ''; return; }
+  const rt = await getRuntime();
+  $('adRotInfo').textContent = `Листовок: ${n}. Следующий обмен получит листовку ${((Number(rt.adRotation) || 0) % n) + 1}.`;
+}
+$('adAdd').onclick = () => {
+  const o = cfg.exchange.our; o.adsExtra = [...(o.adsExtra || []), ''];
+  save(); renderAdsExtra();
+  const tas = $('adsExtra').querySelectorAll('textarea'); tas[tas.length - 1]?.focus();
+};
 
 // ---------- обновления
 function showUpd(u) {

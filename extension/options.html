@@ -25,6 +25,7 @@
  .steps li{counter-increment:s;display:flex;gap:9px}
  .steps li::before{content:counter(s);color:var(--bad);font-weight:400}
  .bar{display:flex;gap:12px;margin:20px 0;flex-wrap:wrap;align-items:center}
+ .ad-extra{margin-top:16px} .ad-extra-h{display:flex;align-items:center;justify-content:space-between;gap:12px} .ad-extra-h label{margin:0}
  .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 34px}
  .card>b:first-child{display:block;font:300 24px/1.2 var(--sans);letter-spacing:.02em;margin-bottom:6px}
  dialog{border:1px solid var(--b2);padding:34px;width:600px;max-width:95vw;background:var(--card);color:var(--t);box-shadow:none}
@@ -311,10 +312,12 @@ dialog::backdrop{background:rgba(26,29,43,.45);backdrop-filter:blur(2px)}
 <section id="s-text">
  <div class="page-h"><div><h2>Текст рекламы</h2><p>Вставьте код вашей рекламы так, как он лежит в блоке «Код:» у вас на форуме. Больше ничего не нужно.</p></div></div>
  <div class="card">
-  <label style="margin-top:0">Код вашей рекламы (BBCode)</label>
+  <label style="margin-top:0">Листовка 1 — код вашей рекламы (BBCode)</label>
   <textarea id="adCode" rows="9" spellcheck="false" placeholder="[align=center][url=https://ваш-форум.ru/][img]https://…/баннер.png[/img][/url][/align]"></textarea>
   <p class="hint" id="adInfo"></p>
-  <p class="hint">Если у вас несколько баннеров (разных размеров), вставьте здесь тот, который хотите показывать партнёрам. У партнёров бот берёт первый код из их рекламной темы; если нужен второй, откройте партнёра → «Изменить» → «Какой по счёту блок «Код:» в первом сообщении брать».</p>
+  <div id="adsExtra"></div>
+  <div class="bar"><button id="adAdd">+ Добавить ещё листовку</button><span class="hint" id="adRotInfo"></span></div>
+  <p class="hint">Если листовок несколько, бот разносит их по очереди: первый обмен — листовка 1, следующий — листовка 2 и так далее по кругу. Пустые листовки пропускаются. У партнёров бот берёт первый код из их рекламной темы; если нужен второй, откройте партнёра → «Изменить» → «Какой по счёту блок «Код:» в первом сообщении брать».</p>
  </div>
  <details class="card"><summary><b>Дополнительно: вариации текста, переменные, несколько шаблонов</b></summary>
  <div class="grid" style="margin-top:14px">
