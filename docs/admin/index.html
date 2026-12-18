@@ -113,6 +113,8 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
   <section id="s-cat">
    <div class="page-h"><div><h2>Каталог</h2><p>Правки поверх каталога, встроенного в расширение. Пользователи получают их в течение нескольких часов, без новой версии.</p></div>
     <div class="bar"><button class="pri" id="cSave">Сохранить</button></div></div>
+   <div class="card"><b>Не для пиара</b><p class="hint">Форумы, на которых нет взаимной рекламы. Они остаются в каталоге с пометкой «не для пиара», но бот их не рекламирует и их нельзя добавить в партнёры. Адреса по одному в строке (например, codegeass.ru).</p><textarea id="cNoPr" rows="5"></textarea>
+    <p class="hint" style="margin-top:12px">Снять пометку: форумы, которые помечены «не для пиара» прямо в расширении, но теперь рекламу принимают.</p><textarea id="cPrOk" rows="3"></textarea></div>
    <div class="card"><b>Скрыть форумы</b><p class="hint">Адреса по одному в строке (например, deadforum.rusff.me). Они исчезнут из каталога у всех.</p><textarea id="cHide" rows="6"></textarea></div>
    <div class="card"><b>Добавить форумы</b>
     <div class="grid"><div><label>Название</label><input id="cName"></div><div><label>Адрес</label><input id="cUrl" placeholder="https://forum.rusff.me"></div>
@@ -443,8 +445,9 @@ async function loadStats() {
   const g = {}; for (const f of fails) { const k = f.host + '\u0000' + (f.label || f.code); (g[k] ||= { host: f.host, label: f.label || f.code, code: f.code, n: 0, who: new Set() }); g[k].n++; g[k].who.add(f.install_id); }
   const top = Object.values(g).sort((a, b) => b.who.size - a.who.size || b.n - a.n).slice(0, 80);
   $('fBody').innerHTML = top.length ? top.map((x) => `<tr><td><a href="https://${esc(x.host)}" target="_blank" rel="noreferrer">${esc(x.host)}</a></td><td>${esc(x.label)}</td><td>${x.n}</td><td>${x.who.size}</td>
-    <td><button class="sm" data-hide="${esc(x.host)}" title="Скрыть этот форум из каталога у всех">скрыть из каталога</button></td></tr>`).join('') : '<tr><td colspan="5" class="empty">Неудач за этот период нет.</td></tr>';
+    <td><button class="sm" data-nopr="${esc(x.host)}" title="Оставить в каталоге, но не рекламировать">не для пиара</button> <button class="sm" data-hide="${esc(x.host)}" title="Скрыть этот форум из каталога у всех">скрыть из каталога</button></td></tr>`).join('') : '<tr><td colspan="5" class="empty">Неудач за этот период нет.</td></tr>';
   $('fBody').querySelectorAll('[data-hide]').forEach((b) => b.onclick = async () => { await hideHost(b.dataset.hide); b.textContent = 'скрыт'; b.disabled = true; });
+  $('fBody').querySelectorAll('[data-nopr]').forEach((b) => b.onclick = async () => { await noPrHost(b.dataset.nopr); b.textContent = 'не для пиара ✓'; b.disabled = true; });
 }
 $('sDays').onchange = loadStats; $('sReload').onclick = loadStats;
 
@@ -453,7 +456,8 @@ let patch = { add: [], hide: [], edit: {} };
 const getSetting = async (k, def) => { const r = must(await sb.from('settings').select('value').eq('key', k).maybeSingle()); return r ? r.value : def; };
 const putSetting = async (k, v) => must(await sb.from('settings').upsert({ key: k, value: v, updated_at: new Date().toISOString() }));
 async function loadCat() {
-  patch = { add: [], hide: [], edit: {}, ...(await getSetting('catalog_patch', {})) };
+  patch = { add: [], hide: [], edit: {}, nopr: [], pr_ok: [], ...(await getSetting('catalog_patch', {})) };
+  $('cNoPr').value = (patch.nopr || []).join('\n'); $('cPrOk').value = (patch.pr_ok || []).join('\n');
   $('cHide').value = (patch.hide || []).join('\n'); $('cEdit').value = JSON.stringify(patch.edit || {}, null, 2); drawAdded();
 }
 function drawAdded() {
@@ -469,9 +473,11 @@ $('cAdd').onclick = () => {
 };
 $('cSave').onclick = async () => {
   let edit; try { edit = JSON.parse($('cEdit').value || '{}'); } catch { toast('В «Правке полей» ошибка JSON'); return; }
-  patch.hide = $('cHide').value.split(/\s+/).map((s) => s.replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim()).filter(Boolean); patch.edit = edit;
+  const hostsOf = (v) => [...new Set(v.split(/\s+/).map((s) => s.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '').trim().toLowerCase()).filter(Boolean))];
+  patch.hide = hostsOf($('cHide').value); patch.nopr = hostsOf($('cNoPr').value); patch.pr_ok = hostsOf($('cPrOk').value); patch.edit = edit;
   await putSetting('catalog_patch', patch); toast('Каталог сохранён — пользователи получат его в течение нескольких часов');
 };
+async function noPrHost(h) { const p = { add: [], hide: [], edit: {}, nopr: [], ...(await getSetting('catalog_patch', {})) }; if (!(p.nopr || []).includes(h)) p.nopr = [...(p.nopr || []), h]; await putSetting('catalog_patch', p); toast('Помечен «не для пиара»: ' + h); }
 async function hideHost(h) { const p = { add: [], hide: [], edit: {}, ...(await getSetting('catalog_patch', {})) }; if (!p.hide.includes(h)) p.hide.push(h); await putSetting('catalog_patch', p); toast('Скрыт из каталога: ' + h); }
 
 // ---------- объявления
