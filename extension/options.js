@@ -5,6 +5,7 @@ import { initCatalog } from './catalog_ui.js';
 import { explain } from './explain.js';
 import { accountInfo, signIn, signUp, signOut, authFetch } from './lib/account.js';
 import { CLOUD, noPrHosts } from './lib/cloud.js';
+import { unfitLocked } from './lib/schedule.js';
 import { CATALOG } from './lib/catalog.js';
 import { startOmen } from './wishes.js';
 import { applyFestive } from './festive.js';
@@ -91,14 +92,21 @@ async function renderPartners() {
   if (nUnfit) {
     const ln = document.createElement('div');
     ln.append(`Убрано из партнёров как неподходящие: ${nUnfit} (` + Object.entries(Object.values(unfit).reduce((m, u) => { m[u.label] = (m[u.label] || 0) + 1; return m; }, {})).map(([k, v]) => `${k} — ${v}`).join(', ') + '). Они отмечены в каталоге.');
-    const rb2 = document.createElement('button'); rb2.textContent = 'Вернуть их в партнёры';
-    rb2.onclick = async () => {
-      if (!confirm(`Вернуть в партнёры ${nUnfit} форумов, убранных ботом?`)) return;
-      const have = new Set(cfg.exchange.partners.map((x) => hostOf(x.url)));
-      for (const [h, u] of Object.entries(unfit)) if (u.partner && !have.has(h)) cfg.exchange.partners.push(u.partner);
-      await save(); await patchRuntime({ unfit: {} }); renderPartners(); if (catalog) catalog.draw();
-    };
-    ln.appendChild(rb2); sk.appendChild(ln);
+    // вернуть можно только тех, у кого причина уже могла пройти (тема была закрыта, заморозка) и прошло 30 дней
+    const back = Object.entries(unfit).filter(([, u]) => !unfitLocked(u));
+    if (back.length) {
+      const rb2 = document.createElement('button'); rb2.textContent = `Вернуть в партнёры (${back.length})`;
+      rb2.title = 'Только форумы, где причина могла пройти. Форумы без PR-входа или без рекламной темы вернуть нельзя.';
+      rb2.onclick = async () => {
+        if (!confirm(`Вернуть в партнёры ${back.length} форумов, убранных ботом больше 30 дней назад?`)) return;
+        const have = new Set(cfg.exchange.partners.map((x) => hostOf(x.url)));
+        const u2 = { ...unfit };
+        for (const [h, u] of back) { if (u.partner && !have.has(h)) cfg.exchange.partners.push(u.partner); delete u2[h]; }
+        await save(); await patchRuntime({ unfit: u2 }); renderPartners(); if (catalog) catalog.draw();
+      };
+      ln.appendChild(rb2);
+    }
+    sk.appendChild(ln);
   }
   // форумы «не для пиара» (пометка в каталоге или из админ-кабинета): бот их пропускает
   const np = noPrHosts(CATALOG, ((rt.cloud || {}).settings || {}).catalog_patch);
@@ -182,7 +190,15 @@ async function renderPartners() {
   failed = ps.filter((p) => { const lh = last[p.id]; return lh && !['ok', 'dry_run', 'skipped_last_own'].includes(lh.status); }).length;
   $('tFailed').textContent = failed; $('tFailedTile').classList.toggle('bad', failed > 0);
 }
+let blockedCache = { np: new Set(), unfit: {} };
+async function refreshBlocked() { const rt = await getRuntime(); blockedCache = { np: noPrHosts(CATALOG, ((rt.cloud || {}).settings || {}).catalog_patch), unfit: rt.unfit || {} }; }
+function blockedHost(h) {
+  if (blockedCache.np.has(h)) { const i = CATALOG.find((x) => [x.url, ...String(x.alt || '').split(/\s+/)].filter(Boolean).some((v) => { try { return new URL(v).host.replace(/^www\./, '').toLowerCase() === h; } catch { return false; } })); return 'форум помечен в каталоге «не для пиара»' + (i && i.noPrReason ? ` (${i.noPrReason})` : ''); }
+  const uf = blockedCache.unfit[h]; if (unfitLocked(uf)) return `бот проверил его и убрал: ${uf.label}`;
+  return '';
+}
 function openPartner(p) {
+  refreshBlocked();
   editPid = p?.id || null;
   $('pTitle').textContent = p ? 'Изменить партнёра' : 'Добавить партнёра';
   $('pUrl').value = p?.url || ''; $('pName').value = p?.name || '';
@@ -201,6 +217,11 @@ $('partForm').addEventListener('submit', (e) => {
   let u; try { u = new URL(url); } catch { alert('Адрес форума должен начинаться с http:// или https://'); e.preventDefault(); return; }
   url = u.origin;
   const prev = editPid ? cfg.exchange.partners.find((x) => x.id === editPid) : null;
+  if (!prev) {   // новый партнёр: форумы, где рекламы нет (пометка в каталоге или вывод бота), добавить нельзя
+    const h = u.host.replace(/^www\./, '').toLowerCase();
+    const why = blockedHost(h);
+    if (why) { alert(`«${u.host}» нельзя добавить в партнёры: ${why}.`); e.preventDefault(); return; }
+  }
   const part = { ...(prev || {}), id: editPid || uid(), name: $('pName').value.trim() || u.host, url, engine: (prev && hostOf(prev.url) === u.host && prev.engine) || guessEngine(u.host), nick: $('pNick').value.trim(),
     password: $('pPass').value, adThread: $('pThread').value.trim(), prButton: $('pBtn').value.trim(), codeIndex: Math.max(1, Number($('pCode').value) || 1) };
   if (editPid) cfg.exchange.partners = cfg.exchange.partners.map((x) => (x.id === editPid ? part : x)); else cfg.exchange.partners.push(part);

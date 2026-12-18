@@ -1,5 +1,6 @@
 import { CATALOG as BASE, CATALOG_META } from './lib/catalog.js';
 import { applyCatalogPatch } from './lib/cloud.js';
+import { unfitLocked } from './lib/schedule.js';
 // рабочая копия каталога: базовый список + правки из админ-кабинета
 const CATALOG = BASE.slice();
 import { guessEngine } from './lib/engines.js';
@@ -144,7 +145,7 @@ export function initCatalog(getCfg, save, renderPartners, uid) {
   };
   // ---------- карточки
   function card(i, haveSet) {
-    const host = hostOf(i.url); const hs = hostsOf(i); const added = hs.some((h) => haveSet.has(h)); const closed = !OPEN.has(i.status); const uf = hs.map((h) => unfit[h]).find(Boolean); const np = !!i.noPr;
+    const host = hostOf(i.url); const hs = hostsOf(i); const added = hs.some((h) => haveSet.has(h)); const closed = !OPEN.has(i.status); const uf = hs.map((h) => unfit[h]).find(Boolean); const np = !!i.noPr || unfitLocked(uf);
     const c = el('div', 'fcard' + (closed ? ' closed' : '') + (uf ? ' unfit' : '') + (np ? ' nopr' : '') + (state.sel.has(i.id) ? ' sel' : ''));
     const head = el('div', 'fhead'); const av = el('div', 'av'); const h = hue(i.genre);
     av.style.background = `linear-gradient(135deg,hsl(${h} 78% 60%),hsl(${(h + 45) % 360} 80% 52%))`; av.textContent = (i.name.trim()[0] || '?').toUpperCase(); head.appendChild(av);
@@ -170,11 +171,11 @@ export function initCatalog(getCfg, save, renderPartners, uid) {
     c.appendChild(bd);
     if (np) bd.prepend(el('span', 'bd gray', 'не для пиара'));
     if (i.comment) c.appendChild(el('div', 'fnote', i.comment));
-    if (np) { const nb = el('div', 'unfitb', 'Не для пиара: ' + (i.noPrReason || 'рекламы на форуме нет')); nb.appendChild(el('small', '', 'Форум есть в каталоге для знакомства, но бот на нём не рекламирует.')); c.appendChild(nb); }
-    if (uf) { const ub = el('div', 'unfitb', 'Не подходит: ' + uf.label); ub.appendChild(el('small', '', 'проверено ботом ' + new Date(uf.ts).toLocaleDateString('ru-RU') + (uf.reason ? ' · ' + uf.reason.slice(0, 120) : ''))); c.appendChild(ub); }
+    if (i.noPr) { const nb = el('div', 'unfitb', 'Не для пиара: ' + (i.noPrReason || 'рекламы на форуме нет')); nb.appendChild(el('small', '', 'Форум есть в каталоге для знакомства, но бот на нём не рекламирует.')); c.appendChild(nb); }
+    else if (uf) { const ub = el('div', 'unfitb', 'Не подходит: ' + uf.label); ub.appendChild(el('small', '', 'проверено ботом ' + new Date(uf.ts).toLocaleDateString('ru-RU') + (uf.reason ? ' · ' + uf.reason.slice(0, 120) : ''))); c.appendChild(ub); }
     const act = el('div', 'fact');
     const add = el('button', added || uf || np ? '' : 'pri', np ? 'Не для пиара' : added ? '✓ В партнёрах' : uf ? 'Всё равно добавить' : '+ В партнёры'); add.disabled = added || closed || np;
-    add.onclick = async () => { if (uf) { const u = { ...unfit }; delete u[host]; unfit = u; await patchRuntime({ unfit: u }); } addPartners([i.id]); }; act.appendChild(add);
+    add.onclick = async () => { if (np) return; if (uf) { const u = { ...unfit }; delete u[host]; unfit = u; await patchRuntime({ unfit: u }); } addPartners([i.id]); }; act.appendChild(add);
     const open = el('a', 'btn', 'Открыть ↗'); open.href = i.url; open.target = '_blank'; open.rel = 'noreferrer'; act.appendChild(open);
     c.appendChild(act); return c;
   }
@@ -191,7 +192,7 @@ export function initCatalog(getCfg, save, renderPartners, uid) {
   function addPartners(ids) {
     const cfg = getCfg();
     const h = have(); let n = 0;
-    for (const id of ids) { const i = CATALOG.find((x) => x.id === id); if (!i) continue; const host = hostOf(i.url); const hs = hostsOf(i); if (i.noPr || hs.some((x) => h.has(x)) || (ids.length > 1 && hs.some((x) => unfit[x]))) continue;
+    for (const id of ids) { const i = CATALOG.find((x) => x.id === id); if (!i) continue; const host = hostOf(i.url); const hs = hostsOf(i); if (i.noPr || hs.some((x) => unfitLocked(unfit[x])) || hs.some((x) => h.has(x)) || (ids.length > 1 && hs.some((x) => unfit[x]))) continue;
       cfg.exchange.partners.push({ id: uid(), name: i.name, url: new URL(i.url).pathname.length > 1 ? i.url.replace(/\/+$/, '') : new URL(i.url).origin, engine: guessEngine(host), nick: '', password: '', adThread: '', codeIndex: 1, repeatDays: 0, catalogId: i.id });
       h.add(host); n++; state.sel.delete(id); }
     save(); renderPartners(); draw(); toast(n ? `Добавлено партнёров: ${n}. Они появились на вкладке «Партнёры».` : 'Эти форумы уже в списке партнёров.');
