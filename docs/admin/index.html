@@ -5,48 +5,59 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/jost@5/index.min.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
-:root{--bg:#f6f3ec;--bg2:#eeeadf;--card:#fbf9f4;--b:#e1dccd;--b2:#c9c3b0;--t:#2b2a27;--mut:#7d7a6b;--ok:#5d8a5a;--okS:#e4ece0;--bad:#b5362a;--badS:#f4e5e0;--warn:#9a7424;--warnS:#f3ead2;
+:root{--bg:#f2f4fb;--bg2:#e9edf9;--card:#ffffff;--b:#e3e7f4;--b2:#ccd3ea;--t:#1f2340;--mut:#6a7096;--ac:#5b5bf0;--acS:#e8e8fe;--acT:#ffffff;
+ --ok:#16966a;--okS:#dcf5ea;--bad:#d93f4c;--badS:#fde7e9;--warn:#b97a06;--warnS:#fff0cf;--sh:0 1px 2px rgba(31,35,64,.05),0 6px 22px rgba(60,70,140,.08);--r:16px;
  --sans:"Jost Variable",Jost,"Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono",Consolas,monospace}
-@media (prefers-color-scheme:dark){:root{--bg:#1e1d1a;--bg2:#272622;--card:#23221e;--b:#34322c;--b2:#4d4a41;--t:#ebe6d8;--mut:#a09b88;--ok:#9bbd98;--okS:#232b21;--bad:#e8786b;--badS:#35211e;--warn:#d6ae55;--warnS:#322a14}}
+@media (prefers-color-scheme:dark){:root{--bg:#12132a;--bg2:#1a1c38;--card:#1c1e3c;--b:#2c2f55;--b2:#434879;--t:#eceefc;--mut:#9ea3cc;--ac:#8d8dff;--acS:#2b2c5a;--acT:#12132a;
+ --ok:#4fd1a1;--okS:#15372f;--bad:#ff7d87;--badS:#3d1d28;--warn:#f3c060;--warnS:#3a2f14;--sh:0 1px 2px rgba(0,0,0,.3),0 6px 22px rgba(0,0,0,.25)}}
 *{box-sizing:border-box}
-body{margin:0;font:300 15px/1.55 var(--sans);color:var(--t);background:var(--bg);-webkit-font-smoothing:antialiased}
-h1,h2,h3{margin:0;font-weight:300;letter-spacing:.02em}
-a{color:inherit}
-button{font:400 14px var(--sans);letter-spacing:.02em;padding:8px 18px;border:1px solid var(--b2);background:transparent;color:var(--t);border-radius:0;cursor:pointer}
-button:hover{border-color:var(--t)} button.pri{background:var(--t);color:var(--bg);border-color:var(--t)} button.danger{color:var(--bad)} button.sm{padding:4px 10px;font-size:13px}
-input,select,textarea{font:300 15px var(--sans);color:var(--t);background:transparent;border:0;border-bottom:1px solid var(--b2);padding:7px 2px;width:100%;border-radius:0;outline:none}
-input:focus,select:focus,textarea:focus{border-bottom-color:var(--t)} textarea{border:1px solid var(--b2);padding:10px;font:13px/1.5 var(--mono)}
-label{display:block;margin:14px 0 2px;color:var(--mut);font:400 12.5px var(--sans);letter-spacing:.04em}
+body{margin:0;font:400 15px/1.55 var(--sans);color:var(--t);background:var(--bg);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;font-weight:500;letter-spacing:.01em} h2{font-size:26px}
+a{color:var(--ac)}
+code{background:var(--bg2);padding:1px 6px;border-radius:6px;font-size:13px}
+button{font:500 14px var(--sans);padding:8px 16px;border:1px solid var(--b2);background:var(--card);color:var(--t);border-radius:12px;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--ac);color:var(--ac)} button:disabled{opacity:.5;cursor:default}
+button.pri{background:var(--ac);color:var(--acT);border-color:var(--ac)} button.pri:hover{filter:brightness(1.08);color:var(--acT)}
+button.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--b2))} button.danger:hover{background:var(--badS);border-color:var(--bad);color:var(--bad)}
+button.sm{padding:4px 11px;font-size:13px;border-radius:9px}
+input,select,textarea{font:400 15px var(--sans);color:var(--t);background:var(--card);border:1px solid var(--b2);padding:8px 12px;width:100%;border-radius:12px;outline:none;transition:.15s}
+input:focus,select:focus,textarea:focus{border-color:var(--ac);box-shadow:0 0 0 3px var(--acS)} textarea{padding:10px 12px;font:13px/1.5 var(--mono)}
+input[type=checkbox]{accent-color:var(--ac)}
+label{display:block;margin:14px 0 4px;color:var(--mut);font:500 12.5px var(--sans);letter-spacing:.03em}
 .hint{color:var(--mut);font-size:13px}
-.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
-.side{border-right:1px solid var(--b);padding:34px 26px;display:flex;flex-direction:column;gap:30px;position:sticky;top:0;height:100vh}
-.brand b{display:block;font-weight:400;font-size:18px} .brand small{color:var(--mut)}
-nav{display:flex;flex-direction:column;gap:6px} nav button{border:0;text-align:left;padding:8px 0;color:var(--mut);font-size:15px}
-nav button.on{color:var(--t);font-weight:500} nav button:hover{color:var(--t)} nav button{position:relative} nav em.nb:empty{display:none !important} nav em.nb{margin-left:auto !important;flex:none;min-width:20px;height:20px;line-height:20px;padding:0 6px;border-radius:10px;background:var(--bad);color:#fff;font-size:13px;font-weight:500;text-align:center;pointer-events:none}
+.app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
+.side{padding:26px 18px;display:flex;flex-direction:column;gap:24px;position:sticky;top:0;height:100vh;background:var(--card);border-right:1px solid var(--b)}
+.brand b{display:block;font-weight:600;font-size:19px} .brand small{color:var(--mut)}
+nav{display:flex;flex-direction:column;gap:4px} nav button{border:0;background:transparent;text-align:left;padding:9px 14px;color:var(--mut);font-size:15px;font-weight:500;border-radius:12px;display:flex;align-items:center}
+nav button.on{color:var(--ac);background:var(--acS)} nav button:hover{color:var(--ac);background:var(--bg2)} nav button.on:hover{background:var(--acS)} nav button{position:relative} nav em.nb:empty{display:none !important} nav em.nb{margin-left:auto !important;flex:none;min-width:20px;height:20px;line-height:20px;padding:0 6px;border-radius:10px;background:var(--bad);color:#fff;font-size:13px;font-weight:500;text-align:center;pointer-events:none}
 .side-foot{margin-top:auto;font-size:13px;color:var(--mut)}
-main{padding:40px 48px;max-width:1280px}
+main{padding:36px 44px;max-width:1320px;width:100%}
 section{display:none} section.on{display:block}
-.page-h{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:26px} .page-h p{margin:6px 0 0;color:var(--mut)}
-.tiles{display:flex;gap:46px;flex-wrap:wrap;margin:0 0 34px}
-.tile b{display:block;font:200 44px/1 var(--sans)} .tile span{color:var(--mut);font-size:13px}
-.card{border:1px solid var(--b);background:var(--card);padding:22px 24px;margin-bottom:22px}
-table{width:100%;border-collapse:collapse} th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--b);vertical-align:top;font-size:14px}
-th{font:400 12.5px var(--sans);letter-spacing:.05em;color:var(--mut);border-bottom:1px solid var(--b2);white-space:nowrap;cursor:pointer;user-select:none}
-tbody tr:hover td{background:var(--bg2)} td small{color:var(--mut);display:block}
-.tag{font:400 12.5px var(--sans);padding:2px 8px;border:1px solid var(--b2);white-space:nowrap}
-.tag.ok{color:var(--ok);border-color:var(--ok)} .tag.bad{color:var(--bad);border-color:var(--bad)} .tag.warn{color:var(--warn);border-color:var(--warn)}
+.page-h{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:24px} .page-h p{margin:6px 0 0;color:var(--mut);max-width:760px}
+.tiles{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 26px}
+.tile{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:16px 22px;min-width:170px;border:1px solid var(--b)}
+.tile b{display:block;font:600 36px/1.1 var(--sans);color:var(--ac)} .tile span{color:var(--mut);font-size:13px}
+.card{border:1px solid var(--b);background:var(--card);padding:22px 24px;margin-bottom:20px;border-radius:var(--r);box-shadow:var(--sh)}
+details.card summary{cursor:pointer}
+table{width:100%;border-collapse:collapse} th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--b);vertical-align:top;font-size:14px}
+tbody tr:last-child td{border-bottom:0}
+th{font:600 12px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mut);background:var(--bg2);border-bottom:1px solid var(--b);white-space:nowrap;cursor:pointer;user-select:none}
+tbody tr:hover td{background:color-mix(in srgb,var(--acS) 45%,transparent)} td small{color:var(--mut);display:block}
+.tag{font:500 12.5px var(--sans);padding:2px 10px;border-radius:999px;background:var(--bg2);color:var(--mut);white-space:nowrap;display:inline-block}
+.tag.ok{color:var(--ok);background:var(--okS)} .tag.bad{color:var(--bad);background:var(--badS)} .tag.warn{color:var(--warn);background:var(--warnS)}
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.selbar{background:var(--acS);border-radius:12px;padding:10px 14px;margin-bottom:14px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 26px}
 .mono{font-family:var(--mono);font-size:12.5px}
 .chart{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--b2);padding-top:10px}
-.chart div{flex:1;display:flex;flex-direction:column-reverse;min-width:4px} .chart i{display:block;background:var(--ok)} .chart i.b{background:var(--bad);opacity:.75}
+.chart div{flex:1;display:flex;flex-direction:column-reverse;min-width:4px} .chart i{display:block;background:var(--ok);border-radius:3px 3px 0 0} .chart i.b{background:var(--bad);opacity:.75}
 .chart-x{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:6px}
-dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:26px 28px;width:min(560px,92vw)} dialog::backdrop{background:#0006}
-.login{max-width:380px;margin:14vh auto;padding:0 20px} .login h1{font-size:30px;margin-bottom:8px}
+dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:26px 28px;width:min(560px,92vw);border-radius:20px;box-shadow:0 20px 60px rgba(20,24,60,.3)} dialog::backdrop{background:#0b0d2299}
+.login{max-width:400px;margin:14vh auto;padding:30px;background:var(--card);border-radius:20px;box-shadow:var(--sh)} .login h1{font-size:30px;margin-bottom:8px}
 .err{color:var(--bad);margin-top:12px;min-height:20px}
-.toast{position:fixed;right:30px;bottom:30px;background:var(--t);color:var(--bg);padding:12px 20px;opacity:0;transition:.25s;pointer-events:none}.toast.show{opacity:1}
+.toast{position:fixed;right:30px;bottom:30px;background:var(--t);color:var(--bg);padding:12px 20px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none}.toast.show{opacity:1}
 .empty{color:var(--mut);padding:30px 0;text-align:center}
-@media (max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap}nav{flex-direction:row;flex-wrap:wrap;gap:14px}main{padding:24px}.grid{grid-template-columns:1fr}}
+@media (max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap}nav{flex-direction:row;flex-wrap:wrap;gap:6px}main{padding:20px}.grid{grid-template-columns:1fr}}
 </style></head><body>
 
 <div id="loginView" class="login" style="display:none">
@@ -63,7 +74,7 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
   <div class="brand" style="display:flex;align-items:center;gap:10px"><img src="raven.svg" alt="" style="width:40px;height:40px;flex:none"><div><b>Ворон</b><small>кабинет разработчика</small></div></div>
   <nav id="nav">
    <button data-t="users" class="on">Пользователи</button><button data-t="accounts">Аккаунты</button><button data-t="fb">Обратная связь <em id="aFbBadge" class="nb" style="font-style:normal"></em></button><button data-t="stats">Статистика</button>
-   <button data-t="cat">Каталог</button><button data-t="scout">Разведка и карта тем</button><button data-t="ann">Объявления</button><button data-t="ban">Баннеры</button><button data-t="set">Доступ и подписка</button>
+   <button data-t="cat">Каталог</button><button data-t="scout">Разведка и карта тем</button><button data-t="log">Журнал действий</button><button data-t="ann">Объявления</button><button data-t="ban">Баннеры</button><button data-t="set">Доступ и подписка</button>
   </nav>
   <div class="side-foot"><div id="who"></div><button class="sm" id="logout" style="margin-top:10px">Выйти</button></div>
  </aside>
@@ -72,7 +83,7 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
    <div class="page-h"><div><h2>Пользователи</h2><p>Каждая установка расширения. Нажмите на строку, чтобы изменить тариф, доступ или заметку.</p></div>
     <div class="bar"><input id="uQ" placeholder="поиск: форум, почта, ID, заметка" style="width:300px"><button id="uReload">Обновить</button></div></div>
    <div class="tiles" id="uTiles"></div>
-   <div class="bar" id="selBar" hidden style="margin-bottom:12px"><b id="selN"></b><button class="pri" id="selLim">Лимиты для выбранных</button><button id="selClear">Снять выбор</button></div>
+   <div class="bar selbar" id="selBar" hidden><b id="selN"></b><button class="pri" id="selLim">Лимиты…</button><button id="selPlan">Тариф…</button><button id="selNote">Заметка…</button><button class="danger" id="selOff">Отключить</button><button id="selOn">Включить</button><button id="selClear" style="margin-left:auto">Снять выбор</button></div>
    <div class="card" style="padding:0;overflow:auto"><table><thead><tr>
     <th style="width:36px"><input type="checkbox" id="selAll" style="width:auto" title="выбрать всех в списке"></th><th data-s="forum_name">Форум</th><th data-s="version">Версия</th><th data-s="last_seen">Был на связи</th><th data-s="partners">Партнёров</th>
     <th data-s="ok_total">Обменов</th><th data-s="plan">Тариф</th><th data-s="status">Доступ</th></tr></thead><tbody id="uBody"></tbody></table></div>
@@ -130,11 +141,21 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
    <div class="card"><b>Новые форумы</b> <span class="hint">· найдены в рекламных темах хабов; «в сутки» — счётчик «посетили за сутки» на главной</span>
     <div class="bar" style="margin:12px 0"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="scAll" style="width:auto"> показать и мёртвые (меньше 4 в сутки, счётчик скрыт)</label></div>
     <div style="overflow:auto"><table><thead><tr><th>Форум</th><th>В сутки</th><th>Онлайн</th><th>Упоминаний</th><th>Где замечен</th><th>Проверен</th><th></th></tr></thead><tbody id="scBody"></tbody></table></div></div>
+   <div class="card"><b>Кандидаты на смену темы</b> <span class="hint">· установки сообщили другую рабочую тему, чем в карте; сама карта не меняется, пока другая установка не подтвердит или вы не решите здесь. Нужен <code>update_1_29.sql</code>.</span>
+    <div class="bar" style="margin:12px 0"><button id="cdRejAll">Отклонить все</button><span class="hint" id="cdInfo"></span></div>
+    <div style="overflow:auto"><table><thead><tr><th>Форум</th><th>Сейчас в карте</th><th>Предлагают</th><th>Установок</th><th>Когда</th><th></th></tr></thead><tbody id="cdBody"></tbody></table></div></div>
    <div class="card"><b>Карта рекламных тем</b> <span class="hint">· тема — последняя, где прошёл обмен у кого-то из пользователей; «рекламы нет» — подтвердили 2 установки или отмечено здесь</span>
+    <div class="bar selbar" id="tmSelBar" hidden style="margin:12px 0"><b id="tmSelN"></b><button id="tmBOk">Реклама есть</button><button class="danger" id="tmBNo">Нет рекламы…</button><button id="tmBClr">Сброс ручных отметок</button><button id="tmBNone" style="margin-left:auto">Снять выбор</button></div>
     <div class="bar" style="margin:12px 0"><input id="tmQ" placeholder="поиск по адресу" style="width:260px"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="tmBad" style="width:auto"> только «рекламы нет»</label></div>
-    <div style="overflow:auto"><table><thead><tr><th>Форум</th><th>Тема</th><th>Обменов</th><th>Последний</th><th>Отметки «нет рекламы»</th><th></th></tr></thead><tbody id="tmBody"></tbody></table></div></div>
+    <div style="overflow:auto"><table><thead><tr><th style="width:36px"><input type="checkbox" id="tmAll" style="width:auto" title="выбрать все в списке"></th><th>Форум</th><th>Тема</th><th>Обменов</th><th>Последний</th><th>Отметки «нет рекламы»</th><th></th></tr></thead><tbody id="tmBody"></tbody></table></div></div>
    <div class="card"><b>Установки-разведчики</b><p class="hint">ID установок (по одному в строке), которые раз в неделю ищут новые форумы. ID — в расширении: «Настройки» → «Аккаунт». Достаточно одной вашей установки. Разведка идёт медленно и не мешает обменам.</p>
     <textarea id="scIds" rows="3"></textarea><div class="bar" style="margin-top:10px"><button class="pri" id="scIdsSave">Сохранить</button></div></div>
+  </section>
+
+  <section id="s-log">
+   <div class="page-h"><div><h2>Журнал действий</h2><p>Что менялось в кабинете и кем. Большинство правок можно откатить одной кнопкой. Нужна таблица из <code>update_1_30.sql</code>.</p></div>
+    <div class="bar"><input id="lgQ" placeholder="поиск по журналу" style="width:260px"><button id="lgReload">Обновить</button></div></div>
+   <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>Когда</th><th>Кто</th><th>Действие</th><th>Объект</th><th></th></tr></thead><tbody id="lgBody"></tbody></table></div>
   </section>
 
   <section id="s-ann">
@@ -218,6 +239,11 @@ const PLAN = { free: 'бесплатный', basic: 'базовый', pro: 'pro'
 
 if (!CONFIG.url || !CONFIG.key) { $('setupView').style.display = ''; throw new Error('no config'); }
 const sb = supabase.createClient(CONFIG.url, CONFIG.key);
+let me = '';
+// журнал действий: ошибки молча игнорируем (например, пока таблицы admin_log ещё нет)
+async function logAct(action, target, details, undo) {
+  try { await sb.from('admin_log').insert({ admin: me, action, target: target || null, details: details ?? null, undo: undo && undo.length ? undo : null }); } catch {}
+}
 const must = ({ data, error }) => { if (error) { toast('Ошибка: ' + error.message); throw error; } return data; };
 
 // ---------- вход
@@ -226,7 +252,7 @@ async function boot() {
   if (!data.session) { $('loginView').style.display = ''; $('appView').style.display = 'none'; return; }
   const ok = await sb.rpc('is_admin');
   if (ok.error || !ok.data) { await sb.auth.signOut(); $('loginView').style.display = ''; $('lErr').textContent = 'У этой почты нет доступа к кабинету (её нет в таблице admins).'; return; }
-  $('loginView').style.display = 'none'; $('appView').style.display = ''; $('who').textContent = data.session.user.email;
+  $('loginView').style.display = 'none'; $('appView').style.display = ''; $('who').textContent = data.session.user.email; me = data.session.user.email;
   loadUsers();
 }
 $('lGo').onclick = async () => {
@@ -242,7 +268,7 @@ $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); 
 document.querySelectorAll('#nav button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === 's-' + b.dataset.t));
-  ({ users: loadUsers, accounts: loadAccounts, fb: loadFb, stats: loadStats, cat: loadCat, scout: loadScout, ann: loadAnn, ban: loadBan, set: loadSet })[b.dataset.t]();
+  ({ users: loadUsers, accounts: loadAccounts, fb: loadFb, stats: loadStats, cat: loadCat, scout: loadScout, log: loadLog, ann: loadAnn, ban: loadBan, set: loadSet })[b.dataset.t]();
 });
 
 // ---------- пользователи
@@ -281,11 +307,23 @@ function drawSel() {
 }
 $('selAll').onchange = () => { for (const id of shown) $('selAll').checked ? sel.add(id) : sel.delete(id); drawUsers(); };
 $('selClear').onclick = () => { sel.clear(); drawUsers(); };
+async function bulkInst(patch, msg) {
+  const ids = [...sel]; if (!ids.length) return;
+  const prev = ids.map((id) => { const u = users.find((x) => x.id === id) || {}; const pp = {}; for (const k of Object.keys(patch)) pp[k] = u[k] ?? null; return { table: 'installs', key: { id }, patch: pp }; });
+  must(await sb.from('installs').update(patch).in('id', ids));
+  logAct(msg, ids.length + ' уст.', patch, prev); toast(`${msg}: ${ids.length}`); sel.clear(); loadUsers();
+}
+$('selOff').onclick = () => { const r = prompt(`Отключить доступ у выбранных (${sel.size}). Причина (увидят пользователи):`, ''); if (r === null) return; bulkInst({ status: 'blocked', block_reason: r.trim() || null }, 'Доступ отключён'); };
+$('selOn').onclick = () => { if (confirm(`Включить доступ у выбранных (${sel.size})?`)) bulkInst({ status: 'active', block_reason: null }, 'Доступ включён'); };
+$('selPlan').onclick = () => { const v = prompt(`Тариф для выбранных (${sel.size}): free, basic или pro`, 'free'); if (v === null) return; const k = v.trim().toLowerCase(); if (!PLAN[k]) { toast('Нужно: free, basic или pro'); return; } bulkInst({ plan: k }, 'Тариф изменён: ' + PLAN[k]); };
+$('selNote').onclick = () => { const v = prompt(`Заметка для выбранных (${sel.size}); пусто — убрать заметки:`, ''); if (v === null) return; bulkInst({ note: v.trim() || null }, 'Заметка изменена'); };
 $('selLim').onclick = () => { for (const id of Object.values(BULK_LIM)) $(id).value = ''; $('lTitle').textContent = `Лимиты для выбранных: ${sel.size}`; $('lDlg').showModal(); };
 $('lForm').onsubmit = async (e) => {
   const v = e.submitter && e.submitter.value; if (v !== 'save' && v !== 'clear') return;
   const limits = v === 'clear' ? null : readLimits(BULK_LIM);
+  const prevL = [...sel].map((id) => ({ table: 'installs', key: { id }, patch: { limits: (users.find((u) => u.id === id) || {}).limits ?? null } }));
   must(await sb.from('installs').update({ limits }).in('id', [...sel]));
+  logAct(limits ? 'Лимиты заданы выбранным' : 'Лимиты сняты у выбранных', sel.size + ' уст.', limits, prevL);
   toast(limits ? `Лимиты заданы для ${sel.size}` : `Лимиты сняты у ${sel.size}`); sel.clear(); loadUsers();
 };
 $('uQ').oninput = drawUsers; $('uReload').onclick = loadUsers;
@@ -307,9 +345,11 @@ function openUser(id) {
 }
 $('uForm').onsubmit = async (e) => {
   if (e.submitter && e.submitter.value !== 'save') return;
+  const prevU = { plan: cur.plan, paid_until: cur.paid_until ?? null, status: cur.status, block_reason: cur.block_reason ?? null, note: cur.note ?? null, limits: cur.limits ?? null };
   must(await sb.from('installs').update({ plan: $('dPlan').value, paid_until: $('dPaid').value ? new Date($('dPaid').value + 'T23:59:59').toISOString() : null,
     status: $('dStatus').value, block_reason: $('dReason').value.trim() || null, note: $('dNote').value.trim() || null,
     limits: readLimits({ maxPerDay: 'dLimDay', maxPerThread: 'dLimThread', maxExchangesPerDay: 'dLimExch', exchangeRepeatDays: 'dLimExchRepeat' }) }).eq('id', cur.id));
+  logAct('Изменён пользователь', cur.forum_name || cur.id, { plan: $('dPlan').value, status: $('dStatus').value }, [{ table: 'installs', key: { id: cur.id }, patch: prevU }]);
   toast('Сохранено'); loadUsers();
 };
 $('dDel').onclick = async () => {
@@ -384,7 +424,7 @@ async function openFb(id) {
   const box = $('fbAMsgs'); box.innerHTML = '';
   for (const m of fbCur.messages) {
     const d = document.createElement('div');
-    d.style.cssText = 'max-width:82%;padding:10px 14px;border:1px solid var(--b2);white-space:pre-wrap;align-self:' + (m.author === 'admin' ? 'flex-end' : 'flex-start') + ';' + (m.author === 'admin' ? 'border-color:var(--t)' : '');
+    d.style.cssText = 'max-width:82%;padding:10px 14px;border:1px solid var(--b2);border-radius:16px;background:var(--card);white-space:pre-wrap;align-self:' + (m.author === 'admin' ? 'flex-end' : 'flex-start') + ';' + (m.author === 'admin' ? 'border-color:var(--ac);background:var(--acS)' : '');
     d.innerHTML = `<div class="hint" style="font-size:12px;margin-bottom:6px">${m.author === 'admin' ? 'Вы' : 'Пользователь'} · ${fmtDT(m.created_at)}</div>`;
     const t = document.createElement('div'); t.textContent = m.body || ''; d.appendChild(t);
     if (m.image_path) {
@@ -467,7 +507,13 @@ $('sDays').onchange = loadStats; $('sReload').onclick = loadStats;
 // ---------- каталог
 let patch = { add: [], hide: [], edit: {} };
 const getSetting = async (k, def) => { const r = must(await sb.from('settings').select('value').eq('key', k).maybeSingle()); return r ? r.value : def; };
-const putSetting = async (k, v) => must(await sb.from('settings').upsert({ key: k, value: v, updated_at: new Date().toISOString() }));
+const putSetting = async (k, v) => {
+  let old = null, had = false;
+  try { const r = await sb.from('settings').select('value').eq('key', k).maybeSingle(); if (r.data) { old = r.data.value; had = true; } } catch {}
+  const res = must(await sb.from('settings').upsert({ key: k, value: v, updated_at: new Date().toISOString() }));
+  logAct(`Настройка «${k}» изменена`, k, { size: JSON.stringify(v).length }, had ? [{ table: 'settings', key: { key: k }, patch: { value: old } }] : null);
+  return res;
+};
 async function loadCat() {
   patch = { add: [], hide: [], edit: {}, nopr: [], pr_ok: [], ...(await getSetting('catalog_patch', {})) };
   $('cNoPr').value = (patch.nopr || []).join('\n'); $('cPrOk').value = (patch.pr_ok || []).join('\n');
@@ -495,13 +541,16 @@ async function hideHost(h) { const p = { add: [], hide: [], edit: {}, ...(await 
 
 
 // ---------- разведка и карта тем
-let scRows = [], tmRows = [], tmBad = [];
+let scRows = [], tmRows = [], tmBad = [], candRows = [];
+const tmSel = new Set();
 async function loadScout() {
   $('scIds').value = ((await getSetting('scout_installs', [])) || []).join('\n');
   scRows = must(await sb.from('forum_suggest').select('*').eq('status', 'new').order('daily', { ascending: false, nullsFirst: false }).limit(1000));
   tmRows = must(await sb.from('topic_map').select('*').order('updated_at', { ascending: false }).limit(5000));
   tmBad = must(await sb.from('topic_map_bad').select('host,install_id,code,label,ts').limit(20000));
-  drawScout(); drawTm();
+  const cr = await sb.from('topic_map_cand').select('*').order('ts', { ascending: false }).limit(3000);
+  candRows = cr.error ? null : cr.data;
+  drawScout(); drawTm(); drawCand();
 }
 function drawScout() {
   const all = $('scAll').checked; const rows = scRows.filter((r) => all || (r.daily || 0) >= 4);
@@ -530,17 +579,103 @@ function drawTm() {
   const rows = tmRows.map((m) => ({ m, bad: badOf(m) })).filter(({ m, bad }) => (!q || m.host.includes(q)) && (!onlyBad || (m.pinned_status && m.pinned_status !== 'ok') || (bad.length >= 2 && m.pinned_status !== 'ok')));
   const st = (m, bad) => m.pinned_status === 'ok' ? '<span class="hint">снято вручную</span>' : m.pinned_status ? `<b style="color:var(--bad)">${m.pinned_status === 'no_pr' ? 'нет PR-входа' : 'нет темы'} (вручную)</b>`
     : bad.length ? `<span style="color:${bad.length >= 2 ? 'var(--bad)' : 'inherit'}">${bad.length} уст.: ${esc(bad[0].label || bad[0].code)}</span>` : '—';
-  $('tmBody').innerHTML = rows.slice(0, 500).map(({ m, bad }) => { const t = m.pinned_thread || m.thread; return `<tr><td><b style="font-weight:500">${esc(m.host)}</b>${m.note ? `<small>${esc(m.note)}</small>` : ''}</td>
+  shownT = rows.slice(0, 500).map(({ m }) => m.host);
+  $('tmBody').innerHTML = rows.slice(0, 500).map(({ m, bad }) => { const t = m.pinned_thread || m.thread; return `<tr><td><input type="checkbox" class="selT" data-h="${esc(m.host)}" style="width:auto" ${tmSel.has(m.host) ? 'checked' : ''}></td><td><b style="font-weight:500">${esc(m.host)}</b>${m.note ? `<small>${esc(m.note)}</small>` : ''}</td>
     <td>${t ? `<a href="${esc(t)}" target="_blank" rel="noreferrer">${esc(m.title || t.replace(/^https?:\/\/[^/]+/, ''))}</a>${m.pinned_thread ? ' <small>закреплена</small>' : ''}` : '—'}</td>
     <td>${m.ok_count}</td><td><small>${ago(m.last_ok)}</small></td><td>${st(m, bad)}</td>
     <td style="text-align:right;white-space:nowrap"><button class="sm" data-pin="${esc(m.host)}">Тема…</button> <button class="sm" data-ok="${esc(m.host)}">Реклама есть</button> <button class="sm danger" data-nopr="${esc(m.host)}">Нет рекламы</button>${m.pinned_status || m.pinned_thread ? ` <button class="sm" data-clr="${esc(m.host)}">Сброс</button>` : ''}</td></tr>`; }).join('')
-    || '<tr><td class="hint" colspan="6">Карта пока пустая: она заполняется после прогонов пользователей с версией 1.28.</td></tr>';
-  const upd = async (h, v, msg) => { must(await sb.from('topic_map').update({ ...v, updated_at: new Date().toISOString() }).eq('host', h)); const m = tmRows.find((x) => x.host === h); Object.assign(m, v); drawTm(); toast(msg); };
+    || '<tr><td class="hint" colspan="7">Карта пока пустая: она заполняется после прогонов пользователей с версией 1.28.</td></tr>';
+  $('tmBody').querySelectorAll('.selT').forEach((c) => c.onchange = () => { c.checked ? tmSel.add(c.dataset.h) : tmSel.delete(c.dataset.h); drawTmSel(); });
+  drawTmSel();
+  const upd = async (h, v, msg) => {
+    const m = tmRows.find((x) => x.host === h); const prev = {}; for (const k of Object.keys(v)) prev[k] = m[k] ?? null;
+    must(await sb.from('topic_map').update({ ...v, updated_at: new Date().toISOString() }).eq('host', h));
+    logAct(msg, h, v, [{ table: 'topic_map', key: { host: h }, patch: prev }]);
+    Object.assign(m, v); drawTm(); toast(msg);
+  };
   $('tmBody').querySelectorAll('[data-pin]').forEach((b) => b.onclick = () => { const m = tmRows.find((x) => x.host === b.dataset.pin); const t = prompt('Адрес рекламной темы для всех пользователей (пусто — снять закрепление):', m.pinned_thread || m.thread || ''); if (t === null) return; upd(m.host, { pinned_thread: t.trim() || null }, t.trim() ? 'Тема закреплена' : 'Закрепление снято'); });
   $('tmBody').querySelectorAll('[data-ok]').forEach((b) => b.onclick = () => upd(b.dataset.ok, { pinned_status: 'ok' }, 'Отметка «нет рекламы» снята'));
   $('tmBody').querySelectorAll('[data-nopr]').forEach((b) => b.onclick = () => { const n = prompt('Причина (увидят пользователи в каталоге):', 'нет PR-входа'); if (n === null) return; upd(b.dataset.nopr, { pinned_status: /тем/i.test(n) ? 'no_thread' : 'no_pr', note: n.trim() || null }, 'Помечен «нет рекламы»'); });
   $('tmBody').querySelectorAll('[data-clr]').forEach((b) => b.onclick = () => upd(b.dataset.clr, { pinned_status: null, pinned_thread: null, note: null }, 'Ручные отметки сняты'));
 }
+let shownT = [];
+function drawTmSel() {
+  $('tmSelBar').hidden = !tmSel.size; $('tmSelN').textContent = `Выбрано: ${tmSel.size}`;
+  $('tmAll').checked = shownT.length > 0 && shownT.every((h) => tmSel.has(h));
+}
+$('tmAll').onchange = () => { for (const h of shownT) $('tmAll').checked ? tmSel.add(h) : tmSel.delete(h); drawTm(); };
+$('tmBNone').onclick = () => { tmSel.clear(); drawTm(); };
+async function tmBulk(v, msg) {
+  const hosts = [...tmSel]; if (!hosts.length) return;
+  const undo = hosts.map((h) => { const m = tmRows.find((x) => x.host === h) || {}; const pp = {}; for (const k of Object.keys(v)) pp[k] = m[k] ?? null; return { table: 'topic_map', key: { host: h }, patch: pp }; });
+  must(await sb.from('topic_map').update({ ...v, updated_at: new Date().toISOString() }).in('host', hosts));
+  for (const h of hosts) Object.assign(tmRows.find((x) => x.host === h) || {}, v);
+  logAct(`${msg} (${hosts.length})`, hosts.length + ' форумов', v, undo); toast(`${msg}: ${hosts.length}`); tmSel.clear(); drawTm();
+}
+$('tmBOk').onclick = () => tmBulk({ pinned_status: 'ok' }, 'Отметка «нет рекламы» снята');
+$('tmBNo').onclick = () => { const n = prompt(`Причина для выбранных (${tmSel.size}); увидят пользователи в каталоге:`, 'нет PR-входа'); if (n === null) return; tmBulk({ pinned_status: /тем/i.test(n) ? 'no_thread' : 'no_pr', note: n.trim() || null }, 'Помечены «нет рекламы»'); };
+$('tmBClr').onclick = () => { if (confirm(`Снять ручные отметки и закрепления у выбранных (${tmSel.size})?`)) tmBulk({ pinned_status: null, pinned_thread: null, note: null }, 'Ручные отметки сняты'); };
+
+// ---------- кандидаты на смену темы
+function candGroups() {
+  const g = new Map();
+  for (const c of (candRows || [])) { const k = c.host + '\n' + c.thread; const e = g.get(k) || { host: c.host, thread: c.thread, title: c.title, ids: new Set(), ts: c.ts }; e.ids.add(c.install_id); if (c.ts > e.ts) e.ts = c.ts; g.set(k, e); }
+  return [...g.values()].sort((a, b) => (a.ts < b.ts ? 1 : -1));
+}
+function drawCand() {
+  if (candRows === null) { $('cdBody').innerHTML = '<tr><td class="hint" colspan="6">Таблицы кандидатов ещё нет: выполните <code>update_1_29.sql</code> в Supabase.</td></tr>'; $('cdInfo').textContent = ''; return; }
+  const gs = candGroups(); $('cdInfo').textContent = gs.length ? `Кандидатов: ${gs.length}` : '';
+  $('cdBody').innerHTML = gs.map((g, i) => { const m = tmRows.find((x) => x.host === g.host) || {}; const cur = m.pinned_thread || m.thread;
+    return `<tr><td><b style="font-weight:500">${esc(g.host)}</b></td>
+    <td>${cur ? `<a href="${esc(cur)}" target="_blank" rel="noreferrer">${esc(m.title || cur.replace(/^https?:\/\/[^/]+/, ''))}</a>${m.pinned_thread ? ' <small>закреплена</small>' : ''}` : '—'}</td>
+    <td><a href="${esc(g.thread)}" target="_blank" rel="noreferrer">${esc(g.title || g.thread.replace(/^https?:\/\/[^/]+/, ''))}</a></td><td>${g.ids.size}</td><td><small>${ago(g.ts)}</small></td>
+    <td style="text-align:right;white-space:nowrap"><button class="sm pri" data-cacc="${i}">Принять</button> <button class="sm" data-cpin="${i}">Закрепить</button> <button class="sm danger" data-crej="${i}">Отклонить</button></td></tr>`; }).join('')
+    || '<tr><td class="hint" colspan="6">Кандидатов нет: все установки сообщают ту же тему, что в карте.</td></tr>';
+  const clean = async (g, all) => { let q = sb.from('topic_map_cand').delete().eq('host', g.host); if (!all) q = q.eq('thread', g.thread); must(await q); candRows = candRows.filter((c) => c.host !== g.host || (!all && c.thread !== g.thread)); };
+  $('cdBody').querySelectorAll('[data-cacc]').forEach((b) => b.onclick = async () => {
+    const g = gs[+b.dataset.cacc]; const m = tmRows.find((x) => x.host === g.host); if (!m) { toast('Форума нет в карте'); return; }
+    const v = { thread: g.thread, title: g.title || m.title || null, last_ok: new Date().toISOString() }; const prev = { thread: m.thread ?? null, title: m.title ?? null, last_ok: m.last_ok ?? null };
+    must(await sb.from('topic_map').update({ ...v, updated_at: new Date().toISOString() }).eq('host', g.host)); Object.assign(m, v);
+    logAct('Принята новая тема из кандидатов', g.host, { thread: g.thread }, [{ table: 'topic_map', key: { host: g.host }, patch: prev }]);
+    await clean(g, true); drawCand(); drawTm(); toast('Тема принята: ' + g.host);
+  });
+  $('cdBody').querySelectorAll('[data-cpin]').forEach((b) => b.onclick = async () => {
+    const g = gs[+b.dataset.cpin]; const m = tmRows.find((x) => x.host === g.host); if (!m) { toast('Форума нет в карте'); return; }
+    const prev = { pinned_thread: m.pinned_thread ?? null };
+    must(await sb.from('topic_map').update({ pinned_thread: g.thread, updated_at: new Date().toISOString() }).eq('host', g.host)); m.pinned_thread = g.thread;
+    logAct('Тема закреплена из кандидатов', g.host, { thread: g.thread }, [{ table: 'topic_map', key: { host: g.host }, patch: prev }]);
+    await clean(g, true); drawCand(); drawTm(); toast('Тема закреплена: ' + g.host);
+  });
+  $('cdBody').querySelectorAll('[data-crej]').forEach((b) => b.onclick = async () => {
+    const g = gs[+b.dataset.crej]; await clean(g, false); logAct('Кандидат отклонён', g.host, { thread: g.thread }); drawCand(); toast('Отклонено');
+  });
+}
+$('cdRejAll').onclick = async () => {
+  if (!candRows || !candRows.length || !confirm('Отклонить всех кандидатов?')) return;
+  must(await sb.from('topic_map_cand').delete().neq('host', '')); const n = candGroups().length; candRows = []; logAct('Все кандидаты отклонены', null, { n }); drawCand(); toast('Очередь очищена');
+};
+
+// ---------- журнал действий
+let lgRows = [];
+async function loadLog() {
+  const r = await sb.from('admin_log').select('*').order('id', { ascending: false }).limit(300);
+  if (r.error) { $('lgBody').innerHTML = '<tr><td class="hint" colspan="5">Журнала ещё нет: выполните <code>update_1_30.sql</code> в Supabase. После этого действия начнут записываться.</td></tr>'; return; }
+  lgRows = r.data; drawLog();
+}
+function drawLog() {
+  const q = $('lgQ').value.trim().toLowerCase();
+  const rows = lgRows.filter((l) => !q || [l.admin, l.action, l.target].join(' ').toLowerCase().includes(q));
+  $('lgBody').innerHTML = rows.map((l) => `<tr><td><small>${fmtDT(l.ts)}</small></td><td><small>${esc(l.admin || '—')}</small></td><td>${esc(l.action)}${l.undone ? ' <span class="tag">откачено</span>' : ''}</td><td><small>${esc(l.target || '')}</small></td>
+    <td style="text-align:right">${l.undo && !l.undone ? `<button class="sm" data-undo="${l.id}">Откатить</button>` : ''}</td></tr>`).join('') || '<tr><td class="hint" colspan="5">Пока пусто.</td></tr>';
+  $('lgBody').querySelectorAll('[data-undo]').forEach((b) => b.onclick = async () => {
+    const l = lgRows.find((x) => String(x.id) === b.dataset.undo); if (!l || !confirm(`Откатить: ${l.action}${l.target ? ' · ' + l.target : ''}?`)) return;
+    for (const op of l.undo) must(await sb.from(op.table).update(op.patch).match(op.key));
+    must(await sb.from('admin_log').update({ undone: true }).eq('id', l.id)); l.undone = true;
+    logAct('Откат: ' + l.action, l.target); drawLog(); toast('Откачено — обновите нужный раздел');
+  });
+}
+$('lgQ').oninput = drawLog; $('lgReload').onclick = loadLog;
+
 $('scAll').onchange = drawScout; $('tmQ').oninput = drawTm; $('tmBad').onchange = drawTm; $('scReload').onclick = loadScout;
 $('scIdsSave').onclick = async () => {
   const ids = [...new Set($('scIds').value.split(/\s+/).map((x) => x.trim()).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))];
