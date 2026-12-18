@@ -547,6 +547,7 @@ $('brandBack').addEventListener('mouseenter', () => { flipHold = true; });
 $('brandBack').addEventListener('mouseleave', () => { flipHold = false; });
 async function renderCloud() {
   const rt = await getRuntime(); const c = rt.cloud || {};
+  const em = await emailState();   // все ожидания до очистки блока: иначе два параллельных вызова добавят баннер дважды
   renderPromo(c);
   if (rt.cloudId) $('accId').textContent = rt.cloudId;
   const info = [];
@@ -562,7 +563,6 @@ async function renderCloud() {
     if (id) { const b = document.createElement('button'); b.textContent = 'Понятно'; b.onclick = async () => { const r = await getRuntime(); await patchRuntime({ cloudSeen: [...new Set([...(r.cloudSeen || []), id])].slice(-200) }); d.remove(); }; d.appendChild(b); }
     box.appendChild(d);
   };
-  const em = await emailState();
   if (em.need) {
     const days = Math.max(1, Math.ceil(em.left / 864e5));
     const t = 'Привяжите почту к Ворону.\nОна нужна для статистики (сколько людей реально пользуются ботом), чтобы связываться с вами из расширения и сохранять установку при переустановке Chrome. Почта не показывается другим пользователям и не передаётся третьим лицам, рассылок и спама не будет.\n'
