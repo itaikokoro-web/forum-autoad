@@ -88,3 +88,7 @@ html.festive .side{padding-top:58px}
 .ny-toggle:hover{color:#fff;background:rgba(255,255,255,.08)} .ny-toggle.on{color:#e6eef2}
 html.festive .omen{border-color:rgba(232,193,90,.35)}
 html.festive .omen::before{border-color:rgba(232,193,90,.35)}
+
+.ny-game{display:block;width:100%;margin:0 0 10px;padding:8px 10px;border:1px solid rgba(232,193,90,.45);border-radius:10px;background:var(--warnS);color:var(--warn);font:500 13px var(--sans);letter-spacing:.02em;cursor:pointer;text-align:center}
+.ny-game:hover{filter:brightness(1.06)}
+.side .ny-game{background:rgba(232,193,90,.12);color:#f3d77a}.side .ny-game:hover{background:rgba(232,193,90,.24)}

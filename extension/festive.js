@@ -85,6 +85,18 @@ export function applyFestive(opts = {}) {
   }
   if (!festiveOn()) return false;
   document.documentElement.classList.add('festive');
+  // мини-игра «Ворон и подарки»
+  if (opts.gameHost) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ny-game'; b.textContent = '🎁 Ворон и подарки';
+    b.title = 'Новогодняя мини-игра: ловите подарки, не хватайте угольки';
+    b.addEventListener('click', () => {
+      const url = chrome.runtime.getURL('game.html');
+      try { chrome.tabs.create({ url }); } catch { window.open(url, '_blank'); }
+    });
+    const before = opts.gameBefore || opts.gameHost.querySelector('.ny-toggle');
+    if (before && before.parentNode) before.before(b); else opts.gameHost.appendChild(b);
+  }
   if (opts.raven && opts.ravenSrc) opts.raven.src = opts.ravenSrc;
   if (opts.garlandHost) garland(opts.garlandHost);
   if (opts.countHost) {

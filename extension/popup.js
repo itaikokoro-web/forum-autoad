@@ -39,5 +39,5 @@ $('opts').onclick = () => chrome.runtime.openOptionsPage();
 chrome.storage.onChanged.addListener(refresh);
 refresh();
 
-const festive = applyFestive({ raven: document.querySelector('.top .raven'), ravenSrc: 'icons/raven_tile_ny.svg', snowCount: 18 });
+const festive = applyFestive({ raven: document.querySelector('.top .raven'), ravenSrc: 'icons/raven_tile_ny.svg', snowCount: 18, gameHost: document.querySelector('.themes')?.parentNode, gameBefore: document.querySelector('.themes') });
 startOmen(document.getElementById('omenText'), document.getElementById('omen'), 40000, { festive });

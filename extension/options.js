@@ -745,5 +745,5 @@ setInterval(() => { if (document.getElementById('s-log').classList.contains('on'
 // ---------- новогоднее оформление (15 декабря — 14 января; снежинка внизу меню выключает)
 const festive = applyFestive({ raven: document.querySelector('.face.front .raven'), ravenSrc: 'icons/raven_ny.svg',
   garlandHost: document.querySelector('.side'), countHost: $('omen').parentNode && document.querySelector('.side'), countAfter: $('omen'),
-  toggleHost: document.querySelector('.side-foot'), snowCount: 45 });
+  toggleHost: document.querySelector('.side-foot'), gameHost: document.querySelector('.side-foot'), snowCount: 45 });
 startOmen($('omenText'), $('omen'), 40000, { festive });
