@@ -1,5 +1,5 @@
 {
-  "version": "1.28.1",
-  "notes": "кнопка «Поддержать Ворона» (DonationAlerts) в настройках и в окне расширения",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.28.1/forum_autoad_ext.zip"
+  "version": "1.28.2",
+  "notes": "окно расширения: исправлена вёрстка нижней строки (кнопка «Поддержать» и выбор темы)",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.28.2/forum_autoad_ext.zip"
 }
