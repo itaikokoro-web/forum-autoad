@@ -1,5 +1,5 @@
 {
-  "version": "1.27.1",
-  "notes": "исправлено: баннер на обороте логотипа сжимался в новогоднем оформлении; рядом с кнопкой обновления больше не показывается описание версии",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.27.1/forum_autoad_ext.zip"
+  "version": "1.27.2",
+  "notes": "можно добавить несколько листовок, бот разносит их по очереди; в каталог добавлено 36 живых форумов",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.27.2/forum_autoad_ext.zip"
 }
