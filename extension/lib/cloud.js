@@ -57,7 +57,25 @@ export async function cloudReport({ dry, ok, bad, ms, partners, failures }) {
 
 // Можно ли работать: доступ не отозван, а если включена обязательная подписка — она оплачена.
 // Если кабинет недоступен, работаем по последнему известному ответу.
+// Привязка почты обязательна. Для тех, у кого расширение уже стояло, действует льготный срок (по умолчанию 7 дней);
+// у новой установки его нет. Администратор может отключить требование (settings.require_email = false) или изменить срок (settings.email_grace_days).
+export async function emailState() {
+  const r = await getRuntime(); const c = r.cloud || {};
+  if (c.settings && c.settings.require_email === false) return { need: false };
+  if (r.cloudAuth && r.cloudAuth.access) return { need: false };
+  let until = r.emailGrace;
+  if (typeof until !== 'number') {
+    const d = Number(c.settings && c.settings.email_grace_days);
+    until = Date.now() + (Number.isFinite(d) && d >= 0 ? d : 7) * 864e5;
+    await patchRuntime({ emailGrace: until });
+  }
+  const left = until - Date.now();
+  return { need: true, blocked: left <= 0, left, until };
+}
+
 export async function cloudAllowed() {
+  const em = await emailState();
+  if (em.need && em.blocked) return { ok: false, code: 'email', why: 'привяжите почту: «Ещё» → «Аккаунт» → «Регистрация» или «Войти»' };
   const c = (await getRuntime()).cloud;
   if (!c) return { ok: true };
   if (c.status === 'blocked') return { ok: false, why: 'доступ к боту отключён' + (c.block_reason ? `: ${c.block_reason}` : '') };

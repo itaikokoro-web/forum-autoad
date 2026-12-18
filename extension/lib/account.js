@@ -87,9 +87,9 @@ async function freshToken() {
     const d = await call('/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: a.refresh } });
     await saveSession(d);
     return d.access_token;
-  } catch {
-    await patchRuntime({ cloudAuth: null });   // сессия недействительна: нужно войти снова
-    return null;
+  } catch (e) {
+    if ([400, 401, 403].includes(e.status)) await patchRuntime({ cloudAuth: null });   // сессия недействительна: нужно войти снова
+    return null;   // нет сети или сервис недоступен: вход не сбрасываем
   }
 }
 
