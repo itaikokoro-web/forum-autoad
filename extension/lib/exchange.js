@@ -20,6 +20,8 @@ const KW = [
   [/реклам|листовк|\bads?\b|\badv\b|advert|promo/i, 4],
   // «почта †125 #2» в разделе «электронная почта» (FUNERAL RAVE): слабый признак — внутриигровую «совиную почту» отсеет проверка кода в первом сообщении
   [/(^|[^а-яё])почт[аы]?([^а-яё]|$)/i, 3],
+  // «страница объявлений #3» (slavic stare): объявления с номером серии — рекламная тема; «Доска объявлений» без номера — нет
+  [/объявлени[а-яё]*\s*[#№]\s*\d+/i, 4],
 ];
 // это не сама рекламная тема: поиск соигроков, баннерообмен, архив — всегда;
 // правила, шаблоны, заявки и т. п. — только если это главное в названии. «Ваша реклама #12 + правила» — рекламная тема
@@ -39,6 +41,12 @@ const isBadTopic = (t) => PARTNER_RE.test(t) || isBad(t);
 // Партнёрский РАЗДЕЛ: «партнерка», «Наши партнёры», «Партнёрство» — без рекламных слов. «Реклама и партнёрство» — рекламный.
 // «обмен ссылками» в описании такого раздела — про партнёрство, а не про рекламу.
 export const isPartnerSection = (t) => !!t && PARTNER_RE.test(t) && kwScore(t.replace(new RegExp(PARTNER_RE.source, 'gi'), ' ')) < 4;
+// Раздел, который назван только «Заключение» (без «партнёр», «союз», «сотрудничество»), а тема в нём прямо названа рекламной
+// («Рекламная тема #73» у Мийрона. Другое измерение) — это рекламная тема, публиковать можно. Разделы со словами
+// «партнёр/союз/сотрудничество» и темы с такими словами — по-прежнему никогда.
+const onlyConclusion = (sec) => /заключени/i.test(sec) && !PARTNER_RE.test(sec.replace(/заключени[а-яё]*/gi, ' '));
+export const partnerSectionBlocks = (sec, topicTitle = '') => isPartnerSection(sec)
+  && !(onlyConclusion(sec) && topicTitle && !PARTNER_RE.test(topicTitle) && topicScore(topicTitle) >= 4);
 const BADT = { test: isBadTopic };
 export const topicScore = (t) => (isBadTopic(t) ? 0 : kwScore(t));
 const rnd = (a, b) => new Promise((r) => setTimeout(r, a + Math.random() * (b - a)));
@@ -171,6 +179,8 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
       try { const r = await probe(); if (r.captcha) { if (!(await waitCaptcha(t, probeArgs, cfg, who, log))) return { status: 'captcha', error: `капча при PR-входе на «${who.name}»: проверку не прошли` }; continue; } if (r.loggedIn) ok = r; } catch {}
       if (!ok) await sleep(1000);
     }
+    let badPass = false;
+    if (!ok) { try { badPass = await t.run(() => /неправильн[а-яё]*\s+(имя|логин|пароль)|неверн[а-яё]*\s+(имя|логин|пароль)|incorrect\s+(username|password)|invalid\s+(username|password)/i.test(document.body ? document.body.innerText : ''), {}); } catch {} }
     if (ok) s = ok;
     else { await t.open(base + '/'); s = await probe(); }
     if (s.loggedIn) {
@@ -178,6 +188,7 @@ export async function ensureLogin(t, who, eng, cfg, log, opts = {}) {
       await log(`«${who.name}»: вошёл через PR-вход${s.selfNick ? ' как ' + s.selfNick : ''}.`); return null;
     }  // ник тут не сверяем: кнопка сама входит под нужным аккаунтом
     await log(`    после PR-входа: вошли=${s.loggedIn}, ник «${who.nick}» в шапке=${s.nickFound}`, 'warn');
+    if (badPass) return { status: 'login_failed', noPr: true, error: `на «${who.name}» нет рабочего PR-входа: форум сам отклоняет свою кнопку PR-входа («неправильное имя и/или пароль» — пароль PR-аккаунта на форуме устарел) — форум пропускается` };
     break;
   }
   // 2) Вход по логину и паролю: из карточки партнёра, запомненные с прошлого раза или опубликованные на самом форуме
@@ -266,6 +277,8 @@ const topicBase = (href, eng) => {
 };
 const ROMAN = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12, xiii: 13, xiv: 14, xv: 15, xx: 20 };
 export const titleNum = (t) => {
+  const mm = t.match(/[#№]\s*(\d+)\D{0,6}?[#№]\s*(\d+)\s*$/);   // «Реклама №37 #2» — вторая часть темы №37
+  if (mm && Number(mm[1]) < 1900) return Number(mm[1]) + Math.min(999, Number(mm[2])) / 1000;
   const m = t.match(/[#№]\s*(\d+)/) || t.match(/(?:часть|ч\.|vol\.?|том|выпуск|part)\s*(\d+)/i) || t.match(/(\d+)\s*[-‑–]?\s*(?:я|ая|ый|ой|й|st|nd|rd|th)\b/i) || t.match(/(\d+)\s*$/) || t.match(/(\d+)/);
   if (m) { const n = Number(m[1]); return n > 1900 && n < 2100 ? 0 : n; }   // год в названии - не номер
   const r = t.trim().toLowerCase().match(/\b(xv|xiv|xiii|xii|xi|ix|x|viii|vii|vi|v|iv|iii|ii|i)\s*$/);
@@ -298,7 +311,7 @@ async function discover(t, partner, eng, log) {
   for (const l of links) {
     if (l.page && !l.last) continue;
     const names = [l.text, ...String(l.alt || '').split(' | ')].filter(Boolean);   // у ссылки на раздел бывает два названия: «Obiter Dictum» и «обмен рекламными листовками»
-    if (isPartnerSection(l.rowName) || (!isTopic0(l, eng) && isPartnerSection(names.join(' | ')))) continue;   // темы и подразделы партнёрского раздела — никогда
+    if ((isTopic0(l, eng) ? partnerSectionBlocks(l.rowName, l.text) : isPartnerSection(l.rowName)) || (!isTopic0(l, eng) && isPartnerSection(names.join(' | ')))) continue;   // темы и подразделы партнёрского раздела — никогда
     const isTopic = eng.topicLinkRe.test(l.href) || /viewtopic\.php\?pid=\d+/.test(l.href);
     let sc = isTopic ? topicScore(l.text) : Math.max(...names.map(score));
     if (!isTopic && sc && score(l.text) < sc) l.text = names.find((n) => score(n) === sc) || l.text;   // в журнал — рекламное название
@@ -406,7 +419,7 @@ async function readPartnerAdOn(t, partner, eng, threadUrl, opts = {}) {
   const tt = await t.run(topicTitleOnPage, { site: partner.name }).catch(() => '');
   if (tt && PARTNER_RE.test(tt)) return { error: partnerTopicError(tt, threadUrl), partnerTopic: true };
   const sec = await t.run(topicSectionOnPage, {}).catch(() => '');
-  if (isPartnerSection(sec)) return { error: partnerSectionError(sec, threadUrl), partnerTopic: true };
+  if (partnerSectionBlocks(sec, tt)) return { error: partnerSectionError(sec, threadUrl), partnerTopic: true };
   if (!r.noPost && !r.blocks.length && (r.quoted || []).length) {   // код рекламы оформлен рамкой-цитатой: берём, если в нём адрес этого форума
     const own = r.quoted.filter((b) => ownsCode(b, partner, d));
     if (own.length) r.blocks = own;
@@ -532,7 +545,7 @@ export async function prepareExchange(partner0, cfg, { log, state, discovered, a
         if (tt && !extra.partnerTitle) extra.partnerTitle = tt.slice(0, 200);
         if (tt && PARTNER_RE.test(tt)) return { status: 'error', error: partnerTopicError(tt, threadUrl), extra };
         const sec = await tp.run(topicSectionOnPage, {}).catch(() => '');
-        if (isPartnerSection(sec)) return { status: 'error', error: partnerSectionError(sec, threadUrl), extra };
+        if (partnerSectionBlocks(sec, tt)) return { status: 'error', error: partnerSectionError(sec, threadUrl), extra };
       }
       if (readyPar.status !== 'ready' && partnerAd && !carried) carried = { text: partnerAd, from: threadUrl };   // тема с кодом, но писать в неё нельзя
       if (readyPar.status !== 'ready') return { status: readyPar.status, error: readyPar.error, limitFull: readyPar.limitFull, limitTitle: ((readyPar.error || '').match(/тема «([^»]+)» заполнена/) || [])[1] || '', extra };
@@ -686,7 +699,15 @@ export async function publishExchange(prep, partner0, cfg, { dry = false, log, h
     extra.stage = 'partner_post';
     await log(`5/5 Размещаю нашу рекламу на «${partner.name}»…`);
     if (!dry) await hooks.before(parHost);
-    const r2 = await sendReply(tp, readyPar, { eng: ePar, text: message, label: partner.name, cfg, dry, log, reopen: openPar, threadUrl: prep.threadUrl, needles: ourPostUrl ? [ourPostUrl] : [] });
+    let r2 = await sendReply(tp, readyPar, { eng: ePar, text: message, label: partner.name, cfg, dry, log, reopen: openPar, threadUrl: prep.threadUrl, needles: ourPostUrl ? [ourPostUrl] : [] });
+    // антифлуд у партнёра с коротким интервалом («не менее 5 секунд между двумя сообщениями»): ждём и повторяем один раз
+    const fw = r2.status === 'flood' && !dry ? Number(((r2.error || '').match(/(\d+)\s*(?:секунд|сек\b|seconds?)/i) || [])[1] || 0) : 0;
+    if (fw > 0 && fw <= 180) {
+      await log(`    форум партнёра просит подождать ${fw} с между сообщениями — жду и отправляю ещё раз.`, 'warn');
+      await sleep((fw + 4) * 1000);
+      const again = await openPar();
+      if (again.status === 'ready') r2 = await sendReply(tp, again, { eng: ePar, text: message, label: partner.name, cfg, dry, log, reopen: openPar, threadUrl: prep.threadUrl, needles: ourPostUrl ? [ourPostUrl] : [] });
+    }
     const secs = Math.round((Date.now() - prep.started) / 1000);
     extra.seconds = secs; extra.pageLoads = tp.loads + to.loads;
     if (dry) return { status: r2.status === 'dry_run' ? 'dry_run' : r2.status, error: r2.error, extra };

@@ -220,12 +220,23 @@ export async function openReply(t, { base, eng, threadUrl, label, cfg, who, ensu
       }
     } catch { /* быстрый путь не сработал — откроем вкладку */ }
   }
-  await t.open(replyUrl);
+  // закрытая тема: форум отдаёт на форму ответа HTTP-ошибку, а сама тема открывается (Chronicle «Реклама №37»)
+  const openForm = async () => {
+    try { await t.open(replyUrl); await t.run(() => 1, {}); return null; } catch (e) {
+      if (!/страницу ошибки/i.test(String(e?.message || e))) throw e;
+      try { await t.open(threadUrl); } catch { throw e; }   // не открывается и сама тема — значит, форум недоступен
+      const fl = await t.run(readFill, {}).catch(() => ({}));
+      const lim = fl.limit || (fl.exact >= 1000 && fl.exact % 500 === 0 ? fl.exact : 0);
+      if (lim && fl.est >= lim - 1) return { status: 'closed', limitFull: true, error: `в теме достигнут лимит сообщений: ${fl.est} из ${lim} — тема «${fl.title || ''}» заполнена, нужна новая рекламная тема` };
+      return { status: 'closed', error: `форум не открывает форму ответа в теме «${fl.title || ''}»: тема закрыта или PR-аккаунту нельзя в ней писать` };
+    }
+  };
+  { const c = await openForm(); if (c) return c; }
   if (who && ensure) {
     const s = await t.run(probeSession, probeArgs);
     if (!s.captcha && !good(s)) {
       const e = await ensure(); if (e) return e;
-      await t.open(replyUrl);
+      const c = await openForm(); if (c) return c;
     }
   }
   const f = await t.run(fillForm, { messageSel: eng.message, errorSel: eng.errorBox, captchaSel: CAPTCHA_SEL, loginForm: eng.loginForm, text: '' });

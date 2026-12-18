@@ -155,4 +155,8 @@ export const activeFlag = (runtime, id, now = Date.now()) => { const f = ((runti
 
 // Пометки, после которых партнёра убираем из списка (форум для взаимопиара не годится): закрытая тема, нет PR-аккаунта,
 // форум закрыт/заморожен/на профилактике, разделы скрыты, движок не поддерживается
-export const REMOVE_CODES = new Set(['no_pr', 'closed', 'no_access', 'frozen', 'hidden', 'unsupported', 'maintenance']);
+export const REMOVE_CODES = new Set(['no_pr', 'closed', 'no_access', 'frozen', 'hidden', 'unsupported', 'maintenance', 'no_thread', 'partner_topic']);
+// Форум, убранный ботом, в каталоге закрыт для добавления. Если рекламы нет совсем (нет PR-входа, нет рекламной темы, разделы
+// скрыты, движок не поддерживается) — навсегда; если причина может пройти (тема закрыта, заморозка, профилактика) — на 30 дней.
+const LOCK_FOREVER = new Set(['no_pr', 'no_thread', 'hidden', 'unsupported']);
+export const unfitLocked = (u, now = Date.now()) => !!u && (LOCK_FOREVER.has(u.code) || now - (u.ts || 0) < 30 * 864e5);
