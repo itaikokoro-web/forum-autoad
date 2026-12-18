@@ -7,7 +7,7 @@ import { Tabber } from './lib/runner.js';
 import { executeJob, sleep, clearBlockRules } from './lib/runner.js';
 clearBlockRules();
 import { render, hash } from './lib/spintax.js';
-import { cloudPing, cloudReport, cloudGate, cloudTopicsSync, cloudTopicsReport, cloudThreadFor, effectivePatch } from './lib/cloud.js';
+import { cloudPing, cloudReport, cloudGate, emailState, cloudTopicsSync, cloudTopicsReport, cloudThreadFor, effectivePatch } from './lib/cloud.js';
 import { scoutTick, scoutRun } from './lib/scout.js';
 // форумы «не для пиара» (каталог + админ-кабинет) — обновляем перед каждым выбором партнёров
 async function refreshNoPr() { try { const rt = await getRuntime(); setNoPr(noPrHosts(CATALOG, effectivePatch(rt))); } catch {} }
@@ -65,8 +65,9 @@ async function resetMemory1195() {
 resetMemory1195().catch((e) => console.warn('migr1195', e));
 migrateCopiedCreds().catch(() => {});
 
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async (det) => {
   await ensureAlarm();
+  if (det && det.reason === 'install') await patchRuntime({ emailGrace: 0 });   // новая установка: почта нужна сразу
   try { await migrateCopiedCreds(); } catch (e) { console.warn('migr1193', e); }
   try { await resetMemory1195(); } catch (e) { console.warn('migr1195', e); }
   try {   // 1.17: капчу больше не пропускаем, а зовём человека
@@ -327,7 +328,14 @@ async function tick() {
   await refreshNoPr();
   const rt = await getRuntime();
   if (!rt.enabled) return;
-  if (!(await cloudGate(async () => {}))) return;   // доступ отключён в кабинете: по расписанию молча не работаем
+  if (!(await cloudGate(async () => {}))) {   // доступ отключён в кабинете: по расписанию молча не работаем
+    const em = await emailState();   // но про почту напоминаем в журнале (не чаще раза в 6 часов)
+    if (em.need && em.blocked && Date.now() - (rt.emailLogTs || 0) > 6 * 3600e3) {
+      await patchRuntime({ emailLogTs: Date.now() });
+      await addLog('Бот не запущен — привяжите почту: «Настройки» → «Ещё» → «Аккаунт».', 'bad');
+    }
+    return;
+  }
   await withLock(async () => {
     const cfg = await getConfig();
     const hist = await getHistory();
@@ -494,6 +502,7 @@ async function status() {
   return {
     enabled: rt.enabled, busy: busy || rt.busyUntil > now, todayOk, due, jobs: cfg.jobs.length + (cfg.exchange.partners || []).length,
     activeNow: inActiveHours(now, cfg.settings), hours: cfg.settings.activeHours,
+    email: await emailState(),
   };
 }
 

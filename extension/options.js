@@ -4,7 +4,7 @@ import { guessEngine } from './lib/engines.js';
 import { initCatalog } from './catalog_ui.js';
 import { explain } from './explain.js';
 import { accountInfo, signIn, signUp, signOut, authFetch } from './lib/account.js';
-import { CLOUD, noPrHosts, effectivePatch } from './lib/cloud.js';
+import { CLOUD, noPrHosts, effectivePatch, emailState } from './lib/cloud.js';
 import { unfitLocked } from './lib/schedule.js';
 import { CATALOG } from './lib/catalog.js';
 import { startOmen } from './wishes.js';
@@ -562,6 +562,16 @@ async function renderCloud() {
     if (id) { const b = document.createElement('button'); b.textContent = 'Понятно'; b.onclick = async () => { const r = await getRuntime(); await patchRuntime({ cloudSeen: [...new Set([...(r.cloudSeen || []), id])].slice(-200) }); d.remove(); }; d.appendChild(b); }
     box.appendChild(d);
   };
+  const em = await emailState();
+  if (em.need) {
+    const days = Math.max(1, Math.ceil(em.left / 864e5));
+    const t = 'Привяжите почту к Ворону.\nОна нужна для статистики (сколько людей реально пользуются ботом), чтобы связываться с вами из расширения и сохранять установку при переустановке Chrome. Почта не показывается другим пользователям и не передаётся третьим лицам, рассылок и спама не будет.\n'
+      + (em.blocked ? 'Пока почта не привязана, обмены не запускаются.' : `Сейчас бот работает, но через ${days} ${days === 1 ? 'день' : days < 5 ? 'дня' : 'дней'} без привязки обмены остановятся.`);
+    show(em.blocked ? 'bad' : 'warn', t);
+    const b = document.createElement('button'); b.textContent = 'Привязать почту';
+    b.onclick = () => { document.querySelector('[data-t=more]')?.click(); showSetGroup('acc'); setTimeout(() => $('authMail').focus(), 50); };
+    box.lastChild.appendChild(b);
+  }
   if (c.status === 'blocked') show('bad', 'Доступ к боту отключён разработчиком' + (c.block_reason ? ': ' + c.block_reason : '') + '. Ваш ID: ' + (rt.cloudId || '—'));
   else if (c.settings && c.settings.require_plan === true && !(c.plan && c.plan !== 'free' && (!c.paid_until || new Date(c.paid_until) > new Date())))
     show('warn', 'Для работы бота нужна подписка. Сообщите разработчику свой ID: ' + (rt.cloudId || '—'));
@@ -604,6 +614,7 @@ async function renderAuth() {
   $('fbFab').hidden = !a; if (!a) $('fbPanel').hidden = true;
   if (a) fbLoadList().catch(() => {});
   if (a) $('authWho').textContent = a.email;
+  renderCloud().catch(() => {});
 }
 const authMsg = (id, text, bad) => { const e = $(id); e.textContent = text; e.style.color = bad ? 'var(--bad)' : ''; };
 async function authDo(fn, okText) {
@@ -810,3 +821,12 @@ const festive = applyFestive({ raven: document.querySelector('.face.front .raven
   garlandHost: document.querySelector('.side'), countHost: $('omen').parentNode && document.querySelector('.side'), countAfter: $('omen'),
   toggleHost: document.querySelector('.side-foot'), gameHost: document.querySelector('.side-foot'), snowCount: 45 });
 startOmen($('omenText'), $('omen'), 40000, { festive });
+
+// кнопка «Привязать почту» во всплывающем окне: открываем «Ещё» → «Аккаунт» и ставим курсор в поле почты
+(async () => {
+  try {
+    const { goAcc } = await chrome.storage.local.get('goAcc');
+    if (goAcc && Date.now() - goAcc < 15000) { document.querySelector('[data-t=more]')?.click(); showSetGroup('acc'); setTimeout(() => $('authMail').focus(), 100); }
+    await chrome.storage.local.remove('goAcc');
+  } catch {}
+})();
