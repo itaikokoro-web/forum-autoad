@@ -1,5 +1,5 @@
 {
-  "version": "1.28.2",
-  "notes": "окно расширения: исправлена вёрстка нижней строки (кнопка «Поддержать» и выбор темы)",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.28.2/forum_autoad_ext.zip"
+  "version": "1.29.0",
+  "notes": "обязательная привязка почты (7 дней льготного срока для текущих пользователей) и напоминание о ней в окне расширения и настройках",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.29.0/forum_autoad_ext.zip"
 }
