@@ -51,6 +51,9 @@ tbody tr:hover td{background:color-mix(in srgb,var(--acS) 45%,transparent)} td s
 .mono{font-family:var(--mono);font-size:12.5px}
 .chart{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--b2);padding-top:10px}
 .chart div{flex:1;display:flex;flex-direction:column-reverse;min-width:4px} .chart i{display:block;background:var(--ok);border-radius:3px 3px 0 0} .chart i.b{background:var(--bad);opacity:.75}
+.s-leg{display:flex;gap:18px;color:var(--mut);font-size:13px;margin-top:4px} .s-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--ok);margin-right:7px} .s-leg i.b{background:var(--bad)}
+.meter{display:inline-block;width:70px;height:6px;border-radius:3px;background:var(--bg2);margin-right:10px;vertical-align:middle;overflow:hidden} .meter i{display:block;height:100%;background:var(--ac)}
+#s-stats td{font-variant-numeric:tabular-nums}
 .chart-x{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:6px}
 dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:26px 28px;width:min(560px,92vw);border-radius:20px;box-shadow:0 20px 60px rgba(20,24,60,.3)} dialog::backdrop{background:#0b0d2299}
 .login{max-width:400px;margin:14vh auto;padding:30px;background:var(--card);border-radius:20px;box-shadow:var(--sh)} .login h1{font-size:30px;margin-bottom:8px}
@@ -113,12 +116,22 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
   </section>
 
   <section id="s-stats">
-   <div class="page-h"><div><h2>Статистика</h2><p>Настоящие прогоны всех пользователей (пробные — отдельно), неудачи по форумам.</p></div>
-    <div class="bar"><select id="sDays" style="width:auto"><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option></select><button id="sReload">Обновить</button></div></div>
-   <div class="tiles" id="sTiles"></div>
-   <div class="card"><b>Обмены по дням</b> <span class="hint">· зелёный — удачные, красный — неудачи</span><div class="chart" id="sChart"></div><div class="chart-x" id="sChartX"></div></div>
-   <div class="card" style="padding:0;overflow:auto"><div style="padding:18px 24px 6px"><b>Где чаще всего неудачи</b> <span class="hint">· по форумам и причинам</span></div>
-    <table><thead><tr><th>Форум</th><th>Причина</th><th>Сколько раз</th><th>У скольких пользователей</th><th></th></tr></thead><tbody id="fBody"></tbody></table></div>
+   <div class="page-h"><div><h2>Статистика</h2><p>Обмены всех пользователей: кнопкой, по расписанию и одиночные. Расписание и одиночные считаются с версии 1.31.</p></div>
+    <div class="bar"><select id="sDays" style="width:auto" aria-label="Период"><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option></select><button id="sReload">Обновить</button></div></div>
+   <div class="card hint" id="sOld" style="display:none">База ещё не обновлена до 1.31, поэтому показана старая статистика: только прогоны кнопкой. Выполните <code>docs/admin/update_1_31.sql</code> в Supabase.</div>
+   <div class="bar" id="sTabs" style="margin-bottom:20px"><button class="pri" data-sv="main">Обзор</button><button data-sv="forums">Форумы</button><button data-sv="people">Пользователи</button><button data-sv="ver">Версии</button></div>
+   <div id="sv-main">
+    <div class="tiles" id="sTiles"></div>
+    <div class="card"><b>Обмены по дням</b><div class="s-leg"><span><i></i>удачные</span><span><i class="b"></i>неудачи</span></div><div class="chart" id="sChart"></div><div class="chart-x" id="sChartX"></div></div>
+    <div class="card"><b>Что чаще всего ломается</b><p class="hint" style="margin:4px 0 12px">Сначала то, что мешает большему числу людей.</p><div style="overflow:auto">
+    <table><thead><tr><th>Форум</th><th>Причина</th><th>Сколько раз</th><th>У скольких пользователей</th><th></th></tr></thead><tbody id="fBody"></tbody></table></div></div>
+   </div>
+   <div id="sv-forums" style="display:none"><div class="card"><div class="bar" style="justify-content:space-between;margin-bottom:12px"><b>Рейтинг форумов</b><div class="bar"><input id="hFind" placeholder="найти форум" style="width:190px"><select id="hSort" style="width:auto" aria-label="Порядок"><option value="ok">больше удачных</option><option value="rate">хуже всего проходит</option><option value="users">больше пользователей</option></select></div></div>
+     <p class="hint" id="hNote" style="margin:0 0 12px"></p><div style="overflow:auto"><table><thead><tr><th>Форум</th><th>Удачных</th><th>Неудач</th><th>Проходит</th><th>Пользователей</th><th>Последний удачный</th><th>Главная причина неудач</th></tr></thead><tbody id="hBody"></tbody></table></div></div></div>
+   <div id="sv-people" style="display:none"><div class="tiles" id="lTiles"></div>
+     <div class="card"><b>Путь новичка</b><p class="hint" style="margin:4px 0 12px">По неделям, когда человек установил Ворона: сколько из них привязали почту, добавили партнёров, сделали обмен и были на связи за последние 7 дней.</p><div style="overflow:auto"><table><thead><tr><th>Неделя с</th><th>Установили</th><th>Привязали почту</th><th>Есть партнёры</th><th>Сделали обмен</th><th>На связи сейчас</th></tr></thead><tbody id="cBody"></tbody></table></div></div>
+     <div class="card"><b>Пропали после удачных обменов</b><p class="hint" style="margin:4px 0 12px">Не выходили на связь от 7 до 45 дней. Им стоит написать.</p><div style="overflow:auto"><table><thead><tr><th>Форум</th><th>Был на связи</th><th>Версия</th><th>Всего обменов</th></tr></thead><tbody id="slBody"></tbody></table></div></div></div>
+   <div id="sv-ver" style="display:none"><div class="card"><b>Версии</b><p class="hint" style="margin:4px 0 12px">Если после обновления «проходит» заметно упало, версия что-то сломала. Обмены по версиям считаются с 1.31.</p><div style="overflow:auto"><table><thead><tr><th>Версия</th><th>На связи за 7 дней</th><th>Пропали (больше 14 дней)</th><th>Удачных</th><th>Неудач</th><th>Проходит</th></tr></thead><tbody id="vBody"></tbody></table></div></div></div>
   </section>
 
   <section id="s-cat">
@@ -490,7 +503,52 @@ $('fbAStatus').onclick = async () => {
 $('fbAF').onchange = drawFb; $('fbAR').onclick = loadFb;
 
 // ---------- статистика
+let st = null, statsNew = true;
+const pct = (a, b) => (b ? Math.round(a / b * 100) : null);
+const when = (t) => (t ? new Date(t).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—');
+const hostLink = (h) => `<a href="https://${esc(h)}" target="_blank" rel="noreferrer">${esc(h)}</a>`;
+const meter = (p) => (p === null ? '—' : `<span style="white-space:nowrap"><span class="meter"><i style="width:${p}%"></i></span>${p}%</span>`);
+const noRow = (n, t) => `<tr><td colspan="${n}" class="empty">${t}</td></tr>`;
+const tilesHtml = (a) => a.map(([n, t]) => `<div class="tile"><b>${n}</b><span>${t}</span></div>`).join('');
+document.querySelectorAll('#sTabs [data-sv]').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('#sTabs [data-sv]').forEach((x) => { x.classList.toggle('pri', x === b); $('sv-' + x.dataset.sv).style.display = x === b ? '' : 'none'; });
+});
+function drawDays(vals) {   // vals: [{ d: 'ГГГГ-ММ-ДД', ok, bad }]
+  const max = Math.max(1, ...vals.map((v) => v.ok + v.bad)); const lab = (d) => d.slice(8) + '.' + d.slice(5, 7);
+  $('sChart').innerHTML = vals.map((v) => `<div title="${lab(v.d)}: удачных ${v.ok}, неудач ${v.bad}"><i style="height:${v.ok / max * 140}px"></i><i class="b" style="height:${v.bad / max * 140}px"></i></div>`).join('');
+  $('sChartX').innerHTML = `<span>${lab(vals[0].d)}</span><span>${lab(vals[vals.length - 1].d)}</span>`;
+}
+function drawFails(top) {
+  $('fBody').innerHTML = top.length ? top.map((x) => `<tr><td>${hostLink(x.host)}</td><td>${esc(x.label)}</td><td>${x.n}</td><td>${x.users}</td>
+    <td><button class="sm" data-nopr="${esc(x.host)}" title="Оставить в каталоге, но не рекламировать">не для пиара</button> <button class="sm" data-hide="${esc(x.host)}" title="Скрыть этот форум из каталога у всех">скрыть из каталога</button></td></tr>`).join('') : noRow(5, 'Неудач за этот период нет.');
+  $('fBody').querySelectorAll('[data-hide]').forEach((b) => b.onclick = async () => { await hideHost(b.dataset.hide); b.textContent = 'скрыт'; b.disabled = true; });
+  $('fBody').querySelectorAll('[data-nopr]').forEach((b) => b.onclick = async () => { await noPrHost(b.dataset.nopr); b.textContent = 'не для пиара ✓'; b.disabled = true; });
+}
+function drawHosts() {
+  if (!st) return; const q = $('hFind').value.trim().toLowerCase(), by = $('hSort').value; const rate = (h) => h.ok / (h.ok + h.bad);
+  const rows = st.hosts.filter((h) => !q || h.host.includes(q)).filter((h) => by !== 'rate' || h.ok + h.bad >= 3)
+    .sort((a, b) => (by === 'users' ? b.users - a.users || b.ok - a.ok : by === 'rate' ? rate(a) - rate(b) || b.bad - a.bad : b.ok - a.ok || a.bad - b.bad));
+  $('hNote').textContent = (st.log_from ? `Считается с ${when(st.log_from)}, по пользователям с версией 1.31 и новее.` : 'Данных ещё нет: они появятся, когда пользователи обновятся до 1.31.') + (by === 'rate' ? ' Показаны форумы, где было не меньше 3 попыток.' : '');
+  $('hBody').innerHTML = rows.length ? rows.map((h) => `<tr><td>${hostLink(h.host)}</td><td>${h.ok}</td><td>${h.bad}</td><td>${meter(pct(h.ok, h.ok + h.bad))}</td><td>${h.users}</td><td>${when(h.last_ok)}</td><td>${esc(h.why || '—')}</td></tr>`).join('') : noRow(7, 'Ничего не нашлось.');
+}
+$('hFind').oninput = drawHosts; $('hSort').onchange = drawHosts;
 async function loadStats() {
+  const days = +$('sDays').value;
+  const r = await sb.rpc('admin_stats', { p_days: days, p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  statsNew = !r.error;
+  if (r.error && !/PGRST202|42883/.test(r.error.code || '')) must(r);   // настоящая ошибка, а не «функции ещё нет»
+  $('sOld').style.display = statsNew ? 'none' : ''; $('sTabs').style.display = statsNew ? '' : 'none';
+  if (!statsNew) { document.querySelector('#sTabs [data-sv=main]').click(); return loadStatsOld(); }
+  st = r.data; const t = st.tiles, L = st.life; const all = t.ok + t.bad;
+  $('sTiles').innerHTML = tilesHtml([[t.ok, 'удачных обменов'], [t.bad, 'неудач'], [all ? pct(t.ok, all) + '%' : '—', 'доля удачных'], [t.auto_ok, 'из них по расписанию и одиночных'], [t.users, 'активных пользователей'], [t.runs, 'прогонов кнопкой'], [t.dry, 'пробных прогонов'], [t.ok ? Math.round(t.ms / t.ok / 1000) + ' с' : '—', 'на один обмен']]);
+  drawDays(st.days); drawFails(st.fails); drawHosts();
+  $('lTiles').innerHTML = tilesHtml([[L.d1, 'на связи за сутки'], [L.d7, 'на связи за 7 дней'], [L.new7, 'новых за 7 дней'], [L.back7, 'вернулись после перерыва от 2 недель'], [L.quiet, 'молчат 7–14 дней'], [L.lost, 'пропали (больше 14 дней)'], [L.all, 'всего установок']]);
+  const part = (a, n) => (n ? `${a} <span class="hint">${pct(a, n)}%</span>` : '—');
+  $('cBody').innerHTML = [...st.cohorts].reverse().map((c) => `<tr><td>${when(c.week)}</td><td>${c.n}</td><td>${part(c.mail, c.n)}</td><td>${part(c.parts, c.n)}</td><td>${part(c.done, c.n)}</td><td>${part(c.alive, c.n)}</td></tr>`).join('');
+  $('slBody').innerHTML = st.sleepers.length ? st.sleepers.map((s) => `<tr><td>${/^https?:/.test(s.forum_url || '') ? `<a href="${esc(s.forum_url)}" target="_blank" rel="noreferrer">${esc(s.forum_name || s.forum_url)}</a>` : esc(s.forum_name || 'без названия')}<small class="mono">${esc(s.id)}</small></td><td>${when(s.last_seen)}</td><td>${esc(s.version || '—')}</td><td>${s.ok_total}</td></tr>`).join('') : noRow(4, 'Никто не пропал.');
+  $('vBody').innerHTML = st.versions.map((v) => `<tr><td>${esc(v.version)}</td><td>${v.users}</td><td>${v.lost}</td><td>${v.ok || '—'}</td><td>${v.bad || '—'}</td><td>${meter(pct(v.ok, v.ok + v.bad))}</td></tr>`).join('') || noRow(6, 'Пока пусто.');
+}
+async function loadStatsOld() {   // база без обновления 1.31
   const days = +$('sDays').value; const since = new Date(Date.now() - days * 86400e3).toISOString();
   const runs = must(await sb.from('runs').select('install_id,ts,dry,ok,bad,ms').gte('ts', since).order('ts').limit(20000));
   const fails = must(await sb.from('failures').select('install_id,host,code,label,ts').gte('ts', since).limit(50000));
@@ -502,15 +560,10 @@ async function loadStats() {
     .map(([n, t]) => `<div class="tile"><b>${n}</b><span>${t}</span></div>`).join('');
   const byDay = {}; for (let i = days - 1; i >= 0; i--) { const d = new Date(Date.now() - i * 86400e3).toISOString().slice(0, 10); byDay[d] = { ok: 0, bad: 0 }; }
   for (const r of real) { const d = r.ts.slice(0, 10); if (byDay[d]) { byDay[d].ok += r.ok; byDay[d].bad += r.bad; } }
-  const vals = Object.entries(byDay); const max = Math.max(1, ...vals.map(([, v]) => v.ok + v.bad));
-  $('sChart').innerHTML = vals.map(([d, v]) => `<div title="${d.slice(8)}.${d.slice(5, 7)}: удачных ${v.ok}, неудач ${v.bad}"><i style="height:${v.ok / max * 140}px"></i><i class="b" style="height:${v.bad / max * 140}px"></i></div>`).join('');
-  const lab = (d) => d.slice(8) + '.' + d.slice(5, 7); $('sChartX').innerHTML = `<span>${lab(vals[0][0])}</span><span>${lab(vals[vals.length - 1][0])}</span>`;
+  drawDays(Object.entries(byDay).map(([d, v]) => ({ d, ...v })));
   const g = {}; for (const f of fails) { const k = f.host + '\u0000' + (f.label || f.code); (g[k] ||= { host: f.host, label: f.label || f.code, code: f.code, n: 0, who: new Set() }); g[k].n++; g[k].who.add(f.install_id); }
   const top = Object.values(g).sort((a, b) => b.who.size - a.who.size || b.n - a.n).slice(0, 80);
-  $('fBody').innerHTML = top.length ? top.map((x) => `<tr><td><a href="https://${esc(x.host)}" target="_blank" rel="noreferrer">${esc(x.host)}</a></td><td>${esc(x.label)}</td><td>${x.n}</td><td>${x.who.size}</td>
-    <td><button class="sm" data-nopr="${esc(x.host)}" title="Оставить в каталоге, но не рекламировать">не для пиара</button> <button class="sm" data-hide="${esc(x.host)}" title="Скрыть этот форум из каталога у всех">скрыть из каталога</button></td></tr>`).join('') : '<tr><td colspan="5" class="empty">Неудач за этот период нет.</td></tr>';
-  $('fBody').querySelectorAll('[data-hide]').forEach((b) => b.onclick = async () => { await hideHost(b.dataset.hide); b.textContent = 'скрыт'; b.disabled = true; });
-  $('fBody').querySelectorAll('[data-nopr]').forEach((b) => b.onclick = async () => { await noPrHost(b.dataset.nopr); b.textContent = 'не для пиара ✓'; b.disabled = true; });
+  drawFails(top.map((x) => ({ ...x, users: x.who.size })));
 }
 $('sDays').onchange = loadStats; $('sReload').onclick = loadStats;
 
