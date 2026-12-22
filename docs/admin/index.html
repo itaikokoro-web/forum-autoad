@@ -184,6 +184,10 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
     <p class="hint">Если включить, бот будет работать только у тех, у кого в «Пользователях» стоит платный тариф и «оплачено до» не истекло (или не указано). У остальных расширение покажет «нужна подписка» и свой ID для оплаты.</p>
     <label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:15px"><input type="checkbox" id="setPlan" style="width:auto"> требовать подписку</label>
     <div class="bar" style="margin-top:16px"><button class="pri" id="setSave">Сохранить</button></div></div>
+   <div class="card"><b>Лимиты для всех</b>
+    <p class="hint">Действуют у всех пользователей, если в «Пользователях» им не заданы свои. Пустое поле — значение по умолчанию (в скобках), 0 — без ограничения. «Повтор у партнёра» по календарным дням: при 1 дне партнёр снова доступен сразу после полуночи, а не через 24 часа. Расширение получит изменения при следующей связи (до 3 часов или сразу при запуске обменов).</p>
+    <div class="grid" id="gLimGrid"></div>
+    <div class="bar" style="margin-top:16px"><button class="pri" id="gLimSave">Сохранить лимиты</button><button id="gLimReset">Обнулить лимиты всем</button><span class="hint" id="gLimInfo"></span></div></div>
    <div class="card"><b>Как отключить пользователя</b><p class="hint">В «Пользователях» откройте строку и выберите «Доступ: отключён». Расширение перестанет запускать прогоны при следующей связи с кабинетом (обычно в течение 3 часов или сразу при нажатии «Сделать обмены»).</p></div>
   </section>
  </main>
@@ -203,26 +207,17 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
   <div><label>Оплачено до</label><input type="date" id="dPaid"></div>
   <div><label>Доступ</label><select id="dStatus"><option value="active">включён</option><option value="blocked">отключён</option></select></div>
   <div><label>Причина отключения (увидит пользователь)</label><input id="dReason"></div></div>
- <label>Лимиты для этого пользователя (пустое поле = без ограничения)</label>
-<div class="grid">
- <div><label>Постов в сутки (всего)</label><input type="number" min="0" id="dLimDay" placeholder="нет"></div>
- <div><label>В одну тему в сутки</label><input type="number" min="0" id="dLimThread" placeholder="нет"></div>
- <div><label>Обменов в сутки</label><input type="number" min="0" id="dLimExch" placeholder="нет"></div>
- <div><label>Повтор у партнёра, дней</label><input type="number" min="0" id="dLimExchRepeat" placeholder="1"></div>
-</div>
+ <label>Лимиты для этого пользователя (пустое поле = как в общих лимитах, 0 = без ограничения)</label>
+<div class="grid" id="dLimGrid"></div>
+<div class="bar" style="margin:10px 0 0"><button type="button" id="dLimReset">Обнулить лимиты сейчас</button><span class="hint" id="dLimResetInfo"></span></div>
 <label>Заметка (видите только вы)</label><textarea id="dNote" rows="2" style="font-family:var(--sans);font-size:14px"></textarea>
  <div class="bar" style="margin-top:20px;justify-content:space-between"><div class="bar"><button class="pri" value="save" id="dSave">Сохранить</button><button value="cancel" formnovalidate>Отмена</button></div><button class="danger sm" id="dDel" type="button">Удалить запись</button></div>
 </form></dialog>
 <dialog id="lDlg"><form method="dialog" id="lForm">
  <h3 id="lTitle" style="font-size:22px"></h3>
- <p class="hint">Значения заменят лимиты у всех выбранных. Пустое поле = без ограничения. Расширение получит их при следующей связи (до 3 часов или сразу при запуске).</p>
- <div class="grid">
-  <div><label>Постов в сутки (всего)</label><input type="number" min="0" id="lDay" placeholder="нет"></div>
-  <div><label>Постов в одну тему в сутки</label><input type="number" min="0" id="lThread" placeholder="нет"></div>
-  <div><label>Обменов в сутки</label><input type="number" min="0" id="lExch" placeholder="нет"></div>
-  <div><label>Повтор у того же партнёра, дней</label><input type="number" min="0" id="lRepeat" placeholder="1"></div>
- </div>
- <div class="bar" style="margin-top:20px;justify-content:space-between"><div class="bar"><button class="pri" value="save">Сохранить</button><button value="cancel" formnovalidate>Отмена</button></div><button class="danger sm" value="clear">Убрать все лимиты</button></div>
+ <p class="hint">Значения заменят лимиты у всех выбранных. Пустое поле = как в общих лимитах, 0 = без ограничения. Расширение получит их при следующей связи (до 3 часов или сразу при запуске обменов).</p>
+ <div class="grid" id="lLimGrid"></div>
+ <div class="bar" style="margin-top:20px;justify-content:space-between"><div class="bar"><button class="pri" value="save">Сохранить</button><button value="reset">Обнулить лимиты</button><button value="cancel" formnovalidate>Отмена</button></div><button class="danger sm" value="clear">Вернуть общие лимиты</button></div>
 </form></dialog>
 <div class="toast" id="toast"></div>
 
@@ -317,20 +312,27 @@ $('selOff').onclick = () => { const r = prompt(`Отключить доступ 
 $('selOn').onclick = () => { if (confirm(`Включить доступ у выбранных (${sel.size})?`)) bulkInst({ status: 'active', block_reason: null }, 'Доступ включён'); };
 $('selPlan').onclick = () => { const v = prompt(`Тариф для выбранных (${sel.size}): free, basic или pro`, 'free'); if (v === null) return; const k = v.trim().toLowerCase(); if (!PLAN[k]) { toast('Нужно: free, basic или pro'); return; } bulkInst({ plan: k }, 'Тариф изменён: ' + PLAN[k]); };
 $('selNote').onclick = () => { const v = prompt(`Заметка для выбранных (${sel.size}); пусто — убрать заметки:`, ''); if (v === null) return; bulkInst({ note: v.trim() || null }, 'Заметка изменена'); };
-$('selLim').onclick = () => { for (const id of Object.values(BULK_LIM)) $(id).value = ''; $('lTitle').textContent = `Лимиты для выбранных: ${sel.size}`; $('lDlg').showModal(); };
+$('selLim').onclick = async () => { limGrid('lLimGrid', 'l', await loadGLimits()); $('lTitle').textContent = `Лимиты для выбранных: ${sel.size}`; $('lDlg').showModal(); };
 $('lForm').onsubmit = async (e) => {
-  const v = e.submitter && e.submitter.value; if (v !== 'save' && v !== 'clear') return;
-  const limits = v === 'clear' ? null : readLimits(BULK_LIM);
-  const prevL = [...sel].map((id) => ({ table: 'installs', key: { id }, patch: { limits: (users.find((u) => u.id === id) || {}).limits ?? null } }));
-  must(await sb.from('installs').update({ limits }).in('id', [...sel]));
-  logAct(limits ? 'Лимиты заданы выбранным' : 'Лимиты сняты у выбранных', sel.size + ' уст.', limits, prevL);
-  toast(limits ? `Лимиты заданы для ${sel.size}` : `Лимиты сняты у ${sel.size}`); sel.clear(); loadUsers();
+  const v = e.submitter && e.submitter.value; if (!['save', 'clear', 'reset'].includes(v)) return;
+  const ids = [...sel];
+  const prevL = ids.map((id) => ({ table: 'installs', key: { id }, patch: { limits: (users.find((u) => u.id === id) || {}).limits ?? null } }));
+  if (v === 'reset') {   // обнулить: у каждого сохраняем его лимиты и ставим время обнуления
+    const now = Date.now();
+    for (const id of ids) { const L = (users.find((u) => u.id === id) || {}).limits || {}; must(await sb.from('installs').update({ limits: { ...L, resetAt: now } }).eq('id', id)); }
+    logAct('Лимиты обнулены у выбранных', ids.length + ' уст.', null, prevL);
+    toast(`Лимиты обнулены у ${ids.length}. Сработает при следующей связи расширения (сразу при запуске обменов).`); sel.clear(); loadUsers(); return;
+  }
+  const limits = v === 'clear' ? null : limRead('l');
+  must(await sb.from('installs').update({ limits }).in('id', ids));
+  logAct(limits ? 'Лимиты заданы выбранным' : 'Выбранным возвращены общие лимиты', ids.length + ' уст.', limits, prevL);
+  toast(limits ? `Лимиты заданы для ${ids.length}` : `У ${ids.length} снова общие лимиты`); sel.clear(); loadUsers();
 };
 $('uQ').oninput = drawUsers; $('uReload').onclick = loadUsers;
 document.querySelectorAll('#s-users th[data-s]').forEach((th) => th.onclick = () => { if (sortK === th.dataset.s) sortDir *= -1; else { sortK = th.dataset.s; sortDir = -1; } drawUsers(); });
 
 let cur = null;
-function openUser(id) {
+async function openUser(id) {
   cur = users.find((u) => u.id === id); if (!cur) return;
   $('dTitle').textContent = cur.forum_name || 'без названия'; $('dId').textContent = cur.id;
   $('dMeta').textContent = `${cur.forum_url || '—'} · версия ${cur.version || '—'} · на связи ${ago(cur.last_seen)}`;
@@ -340,7 +342,8 @@ function openUser(id) {
   $('dPlan').value = cur.plan; $('dPaid').value = cur.paid_until ? cur.paid_until.slice(0, 10) : '';
   $('dStatus').value = cur.status; $('dReason').value = cur.block_reason || ''; $('dNote').value = cur.note || '';
   const lim = cur.limits || {};
-  $('dLimDay').value = lim.maxPerDay ?? ''; $('dLimThread').value = lim.maxPerThread ?? ''; $('dLimExch').value = lim.maxExchangesPerDay ?? ''; $('dLimExchRepeat').value = lim.exchangeRepeatDays ?? '';
+  limGrid('dLimGrid', 'd', await loadGLimits()); limFill('d', lim);
+  $('dLimResetInfo').textContent = lim.resetAt ? 'обнулено ' + new Date(lim.resetAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   $('uDlg').showModal();
 }
 $('uForm').onsubmit = async (e) => {
@@ -348,9 +351,16 @@ $('uForm').onsubmit = async (e) => {
   const prevU = { plan: cur.plan, paid_until: cur.paid_until ?? null, status: cur.status, block_reason: cur.block_reason ?? null, note: cur.note ?? null, limits: cur.limits ?? null };
   must(await sb.from('installs').update({ plan: $('dPlan').value, paid_until: $('dPaid').value ? new Date($('dPaid').value + 'T23:59:59').toISOString() : null,
     status: $('dStatus').value, block_reason: $('dReason').value.trim() || null, note: $('dNote').value.trim() || null,
-    limits: readLimits({ maxPerDay: 'dLimDay', maxPerThread: 'dLimThread', maxExchangesPerDay: 'dLimExch', exchangeRepeatDays: 'dLimExchRepeat' }) }).eq('id', cur.id));
+    limits: limRead('d', cur.limits || {}) }).eq('id', cur.id));
   logAct('Изменён пользователь', cur.forum_name || cur.id, { plan: $('dPlan').value, status: $('dStatus').value }, [{ table: 'installs', key: { id: cur.id }, patch: prevU }]);
   toast('Сохранено'); loadUsers();
+};
+$('dLimReset').onclick = async () => {
+  if (!confirm('Обнулить лимиты этому пользователю? Дневной счётчик обменов, повтор у партнёров и паузы после ошибок начнутся заново. Правило «реклам на одном форуме в день» останется.')) return;
+  const L = { ...(cur.limits || {}), resetAt: Date.now() };
+  must(await sb.from('installs').update({ limits: L }).eq('id', cur.id));
+  logAct('Лимиты обнулены', cur.forum_name || cur.id, null, [{ table: 'installs', key: { id: cur.id }, patch: { limits: cur.limits ?? null } }]);
+  cur.limits = L; $('dLimResetInfo').textContent = 'обнулено только что — сработает при следующей связи расширения'; toast('Лимиты обнулены');
 };
 $('dDel').onclick = async () => {
   if (!confirm('Удалить запись о пользователе вместе с его статистикой? Если расширение у него осталось, при следующей связи оно появится снова как новое.')) return;
@@ -728,8 +738,37 @@ $('bAdd').onclick = async () => {
 };
 
 // ---------- доступ и подписка
-const BULK_LIM = { maxPerDay: 'lDay', maxPerThread: 'lThread', maxExchangesPerDay: 'lExch', exchangeRepeatDays: 'lRepeat' };
-const LIM_NAMES = { maxPerDay: 'постов/сут', maxPerThread: 'в тему/сут', maxExchangesPerDay: 'обменов/сут', exchangeRepeatDays: 'повтор, дн' };
+const LIM_NAMES = { maxExchangesPerDay: 'обменов/сут', exchangeRepeatDays: 'повтор, дн', rollingRepeat: 'повтор сутками', exchangePerForumPerDay: 'на форум/день', failurePauseHours: 'пауза ошибки, ч', closedPauseHours: 'пауза закрытой, ч', floodPauseMin: 'антифлуд, мин', maxPerDay: 'постов/сут', maxPerThread: 'в тему/сут', allowReset: 'сам обнуляет' };
+// Все лимиты обменов. Пусто = как выше по цепочке (общие → по умолчанию), 0 = без ограничения.
+const LIM_FIELDS = [
+  ['maxExchangesPerDay', 'Обменов в сутки', 'num', 'нет'],
+  ['exchangeRepeatDays', 'Повтор у того же партнёра, дней', 'num', '0'],
+  ['rollingRepeat', 'Как считать повтор', 'sel', [['0', 'календарными днями (с полуночи)'], ['1', 'полными сутками (24 ч)']]],
+  ['exchangePerForumPerDay', 'Реклам на одном форуме в день', 'num', '1'],
+  ['failurePauseHours', 'Пауза после ошибки, часов', 'num', '12'],
+  ['closedPauseHours', 'Пауза после закрытой темы, часов', 'num', '168'],
+  ['floodPauseMin', 'Пауза после антифлуда, минут', 'num', '30'],
+  ['maxPerDay', 'Постов в сутки (рассылка)', 'num', 'нет'],
+  ['maxPerThread', 'В одну тему в сутки (рассылка)', 'num', 'нет'],
+  ['allowReset', 'Пользователь может сам обнулять лимиты', 'sel', [['0', 'нет'], ['1', 'да']]],
+];
+function limGrid(box, pre, base = null) {   // base — общие лимиты, чтобы показать их как подсказку
+  $(box).innerHTML = LIM_FIELDS.map(([k, label, t, d]) => {
+    const inh = base && base[k] != null ? `общий: ${t === 'sel' ? (d.find((o) => o[0] === String(base[k])) || [0, base[k]])[1] : base[k]}` : (t === 'sel' ? `по умолчанию: ${d[0][1]}` : `по умолчанию: ${d}`);
+    return t === 'sel'
+      ? `<div><label>${label}</label><select id="${pre}_${k}"><option value="">${esc(inh)}</option>${d.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select></div>`
+      : `<div><label>${label}</label><input type="number" min="0" id="${pre}_${k}" placeholder="${esc(inh)}"></div>`;
+  }).join('');
+}
+function limFill(pre, L) { for (const [k] of LIM_FIELDS) $(`${pre}_${k}`).value = L && L[k] != null ? String(L[k]) : ''; }
+function limRead(pre, keep = {}) {   // keep — служебные поля (время обнуления), которых нет в форме
+  const out = {};
+  for (const [k] of LIM_FIELDS) { const v = $(`${pre}_${k}`).value.trim(); if (v !== '') out[k] = Math.max(0, Math.floor(Number(v))); }
+  for (const k of ['resetAt', 'resetAllAt']) if (keep && keep[k]) out[k] = keep[k];
+  return Object.keys(out).length ? out : null;
+}
+let gLimits = {};
+async function loadGLimits() { gLimits = (await getSetting('limits', {})) || {}; return gLimits; }
 function limText(L) { return L ? Object.entries(LIM_NAMES).filter(([k]) => L[k] != null).map(([k, n]) => `${n} ${L[k]}`).join(' · ') : ''; }
 function readLimits(map) {
   const out = {};
@@ -738,7 +777,21 @@ function readLimits(map) {
 }
 async function loadSet() {
   $('setPlan').checked = (await getSetting('require_plan', false)) === true;
+  limGrid('gLimGrid', 'g'); limFill('g', await loadGLimits());
+  $('gLimInfo').textContent = gLimits.resetAllAt ? 'всем обнулено ' + new Date(gLimits.resetAllAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 }
+$('gLimSave').onclick = async () => {
+  const prev = gLimits; const L = limRead('g', gLimits) || {};
+  await putSetting('limits', L); gLimits = L;
+  logAct('Изменены общие лимиты', 'все', L, [{ table: 'settings', key: { key: 'limits' }, patch: { value: prev } }]); toast('Общие лимиты сохранены');
+};
+$('gLimReset').onclick = async () => {
+  if (!confirm('Обнулить лимиты ВСЕМ пользователям? У каждого дневной счётчик обменов, повтор у партнёров и паузы после ошибок начнутся заново. Правило «реклам на одном форуме в день» останется.')) return;
+  const prev = gLimits; const L = { ...gLimits, resetAllAt: Date.now() };
+  await putSetting('limits', L); gLimits = L;
+  logAct('Лимиты обнулены всем', 'все', null, [{ table: 'settings', key: { key: 'limits' }, patch: { value: prev } }]);
+  $('gLimInfo').textContent = 'всем обнулено только что'; toast('Лимиты обнулены всем. Сработает при следующей связи расширения.');
+};
 $('setSave').onclick = async () => {
   if ($('setPlan').checked && !confirm('Включить обязательную подписку? У всех, у кого нет платного тарифа, бот перестанет работать.')) return;
   await putSetting('require_plan', $('setPlan').checked); toast('Сохранено');
