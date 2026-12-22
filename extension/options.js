@@ -1,4 +1,4 @@
-import { getConfig, setConfig, getHistory, getRuntime, patchRuntime, hostOf, DEFAULT_TEMPLATE, DEFAULT_REPLY } from './lib/store.js';
+import { getConfig, setConfig, getHistory, getRuntime, patchRuntime, getAdRot, hostOf, DEFAULT_TEMPLATE, DEFAULT_REPLY } from './lib/store.js';
 import { render, countVariants } from './lib/spintax.js';
 import { guessEngine } from './lib/engines.js';
 import { initCatalog } from './catalog_ui.js';
@@ -311,8 +311,10 @@ function renderAdsExtra() {
 async function adRotInfo() {
   const o = cfg.exchange.our; const n = 1 + (o.adsExtra || []).filter((a) => String(a || '').trim()).length;
   if (n < 2) { $('adRotInfo').textContent = ''; return; }
-  const rt = await getRuntime();
-  $('adRotInfo').textContent = `Листовок: ${n}. Следующий обмен получит листовку ${((Number(rt.adRotation) || 0) % n) + 1}.`;
+  const nx = ((await getAdRot()) % n) + 1;
+  const txt = (o.adsExtra || []).map((a) => String(a || '').trim()).filter(Boolean);
+  const same = txt.length !== new Set(txt).size;
+  $('adRotInfo').textContent = `Листовок: ${n}. Следующий обмен получит листовку ${nx}.` + (same ? ' Внимание: среди дополнительных есть одинаковые тексты, они не будут чередоваться.' : '');
 }
 $('adAdd').onclick = () => {
   const o = cfg.exchange.our; o.adsExtra = [...(o.adsExtra || []), ''];
