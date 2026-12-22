@@ -6,7 +6,7 @@ import { topicTitleOnPage, topicSectionOnPage, codeTopicLinks, resolveSelfNick, 
 import { FetchPage } from './fetchpage.js';
 import { Tabber, openReply, sendReply, sleep, notify, navPromise, unblockTab } from './runner.js';
 import { getRuntime, patchRuntime, getAdRot, setAdRot } from './store.js';
-import { render } from './spintax.js';
+import { render, flyerTemplate } from './spintax.js';
 import { DEFAULT_REPLY } from './store.js';
 
 // Как называют рекламные разделы и темы. Чем выше вес, тем вероятнее, что это нужная тема взаимной рекламы.
@@ -686,14 +686,21 @@ export async function publishExchange(prep, partner0, cfg, { dry = false, log, h
     let adIdx = 0;
     if (ads.length > 1) {
       adIdx = (await getAdRot()) % ads.length;
-      await log(`    листовка ${adIdx + 1} из ${ads.length}`);
+      // что именно бот видит и берёт: по картинке (или началу текста) каждой листовки, в том порядке, в каком они у него в очереди
+      const sig = (a) => { const m = String(a).match(/\[img\]\s*([^\[\s]+)/i); const u = m ? m[1].split('/').slice(-2).join('/') : String(a).replace(/\s+/g, ' ').slice(0, 24); return u; };
+      await log(`    листовка ${adIdx + 1} из ${ads.length}: ${sig(ads[adIdx])}  (очередь: ${ads.map(sig).join(' | ')})`);
     }
     extra.adNo = adIdx + 1; extra.adOf = ads.length;
     const ourAd = ads[adIdx] || first;
-    const replyTpl = our.replyTemplate || DEFAULT_REPLY;
+    let replyTpl = our.replyTemplate || DEFAULT_REPLY;
+    if (ads.length > 1) {
+      const ft = flyerTemplate(replyTpl, ads, our.url); replyTpl = ft.tpl;
+      if (ft.how !== 'ok') await log('    в шаблоне ответа нет места для листовки — подставляю её сама, менять ничего не нужно.');
+    }
     const MARK = '\u0001AD\u0001';
     const message = render(replyTpl, { ...vars, our_ad: MARK, partner_ad_link: ourPostUrl || '(ссылка появится после публикации)' }).split(MARK).join(ourAd);
     extra.message = message.slice(0, 400);
+    if (ads.length > 1) await log(`    в сообщении: ${message.includes(ourAd) ? 'листовка ' + (adIdx + 1) + ' на месте' : 'ВНИМАНИЕ: выбранной листовки в тексте сообщения нет'}; длина ${message.length} симв.`);
 
     // 5. отправка у партнёра в уже открытой форме
     extra.stage = 'partner_post';
