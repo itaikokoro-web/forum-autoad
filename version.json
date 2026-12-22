@@ -1,5 +1,5 @@
 {
-  "version": "1.30.0",
-  "notes": "лимиты: повтор у партнёра по календарным дням, полная настройка в кабинете, кнопка «Обнулить лимиты»",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.30.0/forum_autoad_ext.zip"
+  "version": "1.30.1",
+  "notes": "несколько листовок: очередь вынесена в отдельное хранилище и теперь чередуется надёжно; в журнале видно, какая листовка ушла",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.30.1/forum_autoad_ext.zip"
 }
