@@ -312,9 +312,9 @@ async function adRotInfo() {
   const o = cfg.exchange.our; const n = 1 + (o.adsExtra || []).filter((a) => String(a || '').trim()).length;
   if (n < 2) { $('adRotInfo').textContent = ''; return; }
   const nx = ((await getAdRot()) % n) + 1;
-  const txt = (o.adsExtra || []).map((a) => String(a || '').trim()).filter(Boolean);
+  const txt = [cfg.templates[o.adTemplate], ...(o.adsExtra || [])].map((a) => String(a || '').trim()).filter(Boolean);
   const same = txt.length !== new Set(txt).size;
-  $('adRotInfo').textContent = `Листовок: ${n}. Следующий обмен получит листовку ${nx}.` + (same ? ' Внимание: среди дополнительных есть одинаковые тексты, они не будут чередоваться.' : '');
+  $('adRotInfo').textContent = `Листовок: ${n}. Следующий обмен получит листовку ${nx}.` + (same ? ' Внимание: среди листовок есть одинаковые.' : '');
 }
 $('adAdd').onclick = () => {
   const o = cfg.exchange.our; o.adsExtra = [...(o.adsExtra || []), ''];
