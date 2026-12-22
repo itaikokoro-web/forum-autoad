@@ -9,6 +9,7 @@ clearBlockRules();
 import { render, hash } from './lib/spintax.js';
 import { cloudPing, cloudReport, cloudGate, emailState, cloudTopicsSync, cloudTopicsReport, cloudThreadFor, effectivePatch } from './lib/cloud.js';
 import { scoutTick, scoutRun } from './lib/scout.js';
+import { queueExchange, flushExchanges, syncNumbers, visitsTick } from './lib/stats.js';
 // форумы «не для пиара» (каталог + админ-кабинет) — обновляем перед каждым выбором партнёров
 async function refreshNoPr() { try { const rt = await getRuntime(); setNoPr(noPrHosts(CATALOG, effectivePatch(rt))); } catch {} }
 
@@ -92,6 +93,7 @@ async function cloudTick(force) {   // отметка в админ-кабине
   try { const c = (await getRuntime()).cloud; if (force || !c || !c.ts || Date.now() - c.ts > 3 * 3600e3) await cloudPing(); } catch {}
   try { await cloudTopicsSync(!!force); } catch {}
   try { if (!busy) scoutTick(() => busy); } catch {}
+  try { await flushExchanges(); await syncNumbers(); if (!busy) await visitsTick(); } catch {}   // статистика
 }
 cloudTick(false);
 chrome.alarms.onAlarm.addListener((al) => { if (al.name === 'tick') { tick(); autoUpdateCheck(false); cloudTick(false); } });
@@ -215,7 +217,8 @@ async function runJob(job, { dry = false } = {}) {
   return res;
 }
 
-async function runExchange(partner, { dry = false, prepP = null, ourTab = null } = {}) {
+// src: 'manual' — прогон кнопкой, 'auto' — по расписанию, 'one' — один партнёр
+async function runExchange(partner, { dry = false, prepP = null, ourTab = null, src = 'manual' } = {}) {
   const cfg = await getConfig();
   const host = hostOf(partner.url);
   const rt0 = await getRuntime();
@@ -303,7 +306,9 @@ async function runExchange(partner, { dry = false, prepP = null, ourTab = null }
   await addHistory({
     ts: Date.now(), kind: 'exchange', jobId: partner.id, forum: partner.name, host, thread: ex.partnerThread || partner.adThread || '', threadTitle: ex.partnerTitle || '',
     status: res.status, postUrl: res.postUrl || null, ourPostUrl: ex.ourPostUrl || null, ourHost: hostOf(cfg.exchange.our.url || ''), error: res.error || null, stage: ex.stage || null, ms: workMs,
+    src, ad: ex.ad || null, adNo: ex.adNo || null, adOf: ex.adOf || null,
   });
+  if (!dry) { const f = flagFor(res); queueExchange({ status: res.status, host, src, ms: workMs, flag: f, error: res.error }).catch(() => {}); }
   await benchTick(res, workMs, dry);
   const tag = { ok: '[OK ]', dry_run: '[DRY]' }[res.status] || '[!!!]';
   await addLog(`${tag} Обмен с «${partner.name}»: ${res.status}${res.status === 'ok' && ex.partnerTitle ? ' · тема «' + ex.partnerTitle + '»' : ''}${res.postUrl ? ' ' + res.postUrl : ''}${res.error ? ' ' + res.error : ''}`,
@@ -342,7 +347,7 @@ async function tick() {
     const rt2 = await getRuntime();
     const now = Date.now();
     const p = pickExchange(cfg, hist, rt2, now);
-    if (p) { await runExchange(p); return; }
+    if (p) { await runExchange(p, { src: 'auto' }); return; }
     const job = pickJob(cfg, hist, rt2, now);
     if (job) await runJob(job);
   });
@@ -478,7 +483,7 @@ async function runOne(jobId, { dry, kind }) {
       await addLog(`— ${dry ? 'Проба обмена' : 'Обмен'}: ${p.name} —`);
       await refreshNoPr();
       if (isNoPr(p.url)) { await addLog(`«${p.name}» отмечен в каталоге как «не для пиара»: рекламы там нет, бот его не трогает.`, 'warn'); return; }
-      await runExchange(p, { dry });
+      await runExchange(p, { dry, src: 'one' });
       return;
     }
     const job = cfg.jobs.find((j) => j.id === jobId);

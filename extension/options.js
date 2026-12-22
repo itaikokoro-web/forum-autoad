@@ -9,6 +9,7 @@ import { unfitLocked, limitSummary } from './lib/schedule.js';
 import { CATALOG } from './lib/catalog.js';
 import { startOmen } from './wishes.js';
 import { applyFestive } from './festive.js';
+import { initStats, renderStats } from './stats_ui.js';
 
 const $ = (id) => document.getElementById(id);
 const send = (m) => chrome.runtime.sendMessage(m);
@@ -32,7 +33,9 @@ document.querySelectorAll('#nav button').forEach((b) => (b.onclick = () => {
   if (b.dataset.t === 'more') { helperState(); $('autoUpdate').checked = cfg.settings.autoUpdate !== false; }
   if (b.dataset.t === 'log') { renderLog(); renderFails(); renderDone(); renderRun(); }
   if (b.dataset.t === 'news') renderNews(true);
+  if (b.dataset.t === 'stats') renderStats();
 }));
+initStats();
 // вкладки внутри «Настроек»
 function showSetGroup(g) {
   document.querySelectorAll('#setTabs [data-st]').forEach((x) => x.classList.toggle('on', x.dataset.st === g));
@@ -458,7 +461,7 @@ async function renderDone() {
   const list = all.filter((h) => h.ts >= from).reverse();
   $('doneCnt').textContent = list.length ? String(list.length) : '';
   const body = $('doneList'); body.innerHTML = ''; const lines = [];
-  if (!list.length) { body.innerHTML = '<tr><td colspan="4" class="hint">' + (range === 'run' ? 'В последнем настоящем прогоне размещений нет.' : 'За этот период размещений нет. Пробные прогоны сюда не попадают.') + '</td></tr>'; doneText = ''; return; }
+  if (!list.length) { body.innerHTML = '<tr><td colspan="5" class="hint">' + (range === 'run' ? 'В последнем настоящем прогоне размещений нет.' : 'За этот период размещений нет. Пробные прогоны сюда не попадают.') + '</td></tr>'; doneText = ''; return; }
   const a = (href, text) => { const x = document.createElement('a'); x.href = href; x.target = '_blank'; x.rel = 'noreferrer'; x.textContent = text; return x; };
   for (const h of list) {
     const tr = document.createElement('tr');
@@ -468,11 +471,12 @@ async function renderDone() {
     td(h.forum || h.host || '');
     const title = h.threadTitle || (h.thread ? 'тема' : '—');
     td(h.thread ? a(h.thread, title) : title);
+    td(h.adOf > 1 ? `${h.adNo} из ${h.adOf}` : '—');
     const links = td(); links.style.whiteSpace = 'nowrap';
     if (h.postUrl) links.append(a(h.postUrl, 'наша реклама у них'));
     if (h.ourPostUrl) { if (h.postUrl) links.append(document.createElement('br')); links.append(a(h.ourPostUrl, 'их реклама у нас')); }
     body.appendChild(tr);
-    lines.push(`${t} | ${h.forum || h.host} | ${title} | тема: ${h.thread || '-'} | наша реклама: ${h.postUrl || '-'}${h.ourPostUrl ? ' | их реклама у нас: ' + h.ourPostUrl : ''}`);
+    lines.push(`${t} | ${h.forum || h.host} | ${title} | тема: ${h.thread || '-'}${h.adOf > 1 ? ` | листовка ${h.adNo} из ${h.adOf}` : ''} | наша реклама: ${h.postUrl || '-'}${h.ourPostUrl ? ' | их реклама у нас: ' + h.ourPostUrl : ''}`);
   }
   doneText = lines.join('\n');
 }

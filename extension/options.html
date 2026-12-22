@@ -257,7 +257,7 @@ dialog::backdrop{background:rgba(26,29,43,.45);backdrop-filter:blur(2px)}
 </style></head><body><div class="app"><aside class="side">
  <div class="brand" id="brand"><div class="flip" id="flip"><div class="face front" title="Ворон — взаимный PR для форумов"><img class="raven" src="icons/raven.svg" alt="Ворон"></div><a class="face back" id="brandBack" target="_blank" rel="noopener noreferrer"></a></div></div>
  <div class="omen" id="omen" title="Нажмите — Ворон скажет ещё"><div class="omen-t" id="omenText"></div></div>
- <nav id="nav"><button data-t="ex" class="on"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c.3-3.2 2.6-5 6-5s5.7 1.8 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3 0 5.6 1.5 6 5"/></svg>Взаимный PR</button><button data-t="cat"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Каталог форумов</button><button data-t="text"><svg viewBox="0 0 24 24"><path d="M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20zM14.5 7.5l3 3"/></svg>Текст рекламы</button><button data-t="log"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>Журнал</button><button data-t="news"><svg viewBox="0 0 24 24"><path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3V5z"/><path d="M8 9h7M8 12h7M8 15h4"/></svg>Что нового? <em id="newsBadge" class="nb" style="font-style:normal"></em></button><button data-t="more"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Настройки</button></nav>
+ <nav id="nav"><button data-t="ex" class="on"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c.3-3.2 2.6-5 6-5s5.7 1.8 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3 0 5.6 1.5 6 5"/></svg>Взаимный PR</button><button data-t="cat"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Каталог форумов</button><button data-t="text"><svg viewBox="0 0 24 24"><path d="M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20zM14.5 7.5l3 3"/></svg>Текст рекламы</button><button data-t="log"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>Журнал</button><button data-t="stats"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg>Статистика</button><button data-t="news"><svg viewBox="0 0 24 24"><path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3V5z"/><path d="M8 9h7M8 12h7M8 15h4"/></svg>Что нового? <em id="newsBadge" class="nb" style="font-style:normal"></em></button><button data-t="more"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Настройки</button></nav>
  <div class="side-foot"><a class="donate" href="https://www.donationalerts.com/r/sxwthu" target="_blank" rel="noopener noreferrer" title="Откроется страница DonationAlerts">♥ Поддержать Ворона</a><div class="themes" aria-label="Тема оформления"><button data-theme-set="light">светлая</button><button data-theme-set="dark">тёмная</button><button data-theme-set="auto">авто</button></div><div id="ver"></div></div></aside>
 <main class="main">
 <div id="cloudBanners"></div>
@@ -346,7 +346,7 @@ dialog::backdrop{background:rgba(26,29,43,.45);backdrop-filter:blur(2px)}
 <div class="gtabs" id="logTabs"><button class="gtab on" data-lt="run">Ход работы</button><button class="gtab" data-lt="done">Размещено <em id="doneCnt"></em></button><button class="gtab" data-lt="fails">Неудачи <em id="failCnt"></em></button></div>
 <div id="lt-run"><div class="bar"><button id="clrLog">Очистить</button></div><div id="lg" class="log"></div></div>
 <div id="lt-done" style="display:none"><div class="bar"><button id="doneCopy">Скопировать список</button><label style="margin:0 0 0 14px">Показать</label><select id="doneRange" style="width:auto"><option value="run">последний прогон</option><option value="today" selected>сегодня</option><option value="7">7 дней</option><option value="all">всё</option></select></div>
-<div style="overflow:auto"><table><thead><tr><th>Время</th><th>Форум</th><th>Рекламная тема</th><th>Ссылки</th></tr></thead><tbody id="doneList"></tbody></table></div></div>
+<div style="overflow:auto"><table><thead><tr><th>Время</th><th>Форум</th><th>Рекламная тема</th><th>Листовка</th><th>Ссылки</th></tr></thead><tbody id="doneList"></tbody></table></div></div>
 <div id="lt-fails" style="display:none"><div class="bar"><button id="failCopy">Скопировать список</button><button id="failReset" class="danger" title="Удалить из истории все неудачи: список начнёт собираться заново, а паузы после ошибок снимутся">Сбросить список</button><label style="margin-left:14px"><input type="checkbox" id="failLast" checked> только последняя попытка по каждому форуму</label></div><div id="failList"></div></div></section>
 
 
@@ -365,6 +365,33 @@ dialog::backdrop{background:rgba(26,29,43,.45);backdrop-filter:blur(2px)}
 #fbText{width:100%}
 </style>
 
+<style>
+.st-sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start} .st-sum>.card{margin:0;overflow-x:auto;min-width:0} @media (max-width:1100px){.st-sum{grid-template-columns:minmax(0,1fr)}}
+#s-stats{--c-ok:#1f7fa3;--c-bad:#c0436c;--c-g:#8a93a8} :root[data-theme=dark] #s-stats{--c-ok:#3a9fc4;--c-bad:#d8607f;--c-g:#7f8aa6}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #s-stats{--c-ok:#3a9fc4;--c-bad:#d8607f;--c-g:#7f8aa6}}
+.st-ch{position:relative;margin-top:12px;min-width:0;overflow-x:clip;overflow-clip-margin:120px} .st-svg{display:block;max-width:100%} .st-grid{stroke:var(--b);stroke-width:1} .st-ax{fill:var(--mut);font:400 12px var(--sans)}
+.st-ok{fill:var(--c-ok)} .st-bad{fill:var(--c-bad)} .st-g{fill:var(--c-g)} .st-hit{fill:transparent} .st-hit:hover{fill:var(--t);fill-opacity:.06}
+.st-tip{position:absolute;top:-6px;transform:translateY(-100%);background:var(--card);border:1px solid var(--b2);border-radius:10px;box-shadow:var(--sh2);padding:8px 12px;font-size:13px;white-space:nowrap;pointer-events:none;z-index:3} .st-tip b{display:block}
+.st-tip i,.st-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px} .st-kok{background:var(--c-ok)} .st-kbad{background:var(--c-bad)}
+.st-leg{display:flex;gap:18px;color:var(--mut);font-size:13px;margin-top:4px}
+.st-fl{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--b)} .st-fl:last-child{border:0} .st-pic{width:72px;height:44px;border-radius:8px;background:var(--bg2);overflow:hidden;flex:none} .st-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.st-flm{flex:1;min-width:0} .st-flm span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px} .st-bar{height:6px;margin-top:6px} .st-bar i{display:block;height:100%;min-width:4px;border-radius:3px;background:var(--c-ok)} .st-fl>b{font-size:18px;font-weight:400;font-variant-numeric:tabular-nums}
+.st-year{display:grid;grid-template-columns:270px 1fr;gap:30px;align-items:center} .st-year canvas{width:100%;border-radius:14px;display:block} @media (max-width:760px){.st-year{grid-template-columns:minmax(0,1fr)}}
+.st-year h3{font:300 30px/1.2 var(--sans)} #stNumbers{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap} #stNumbers[hidden],#stYear[hidden]{display:none} #stTotal{font:300 38px/1 var(--sans)}
+#s-stats td{font-variant-numeric:tabular-nums} #s-stats details{margin-top:14px} #s-stats details>summary{cursor:pointer;color:var(--mut);font-size:13px} #stTable{max-height:300px;overflow:auto}
+</style>
+<section id="s-stats"><div class="page-h"><div><h2>Статистика</h2><p>Как идут обмены, кто лучшие партнёры и какие листовки уходят.</p></div><select id="stRange" style="width:auto" aria-label="Период"><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option><option value="365">год</option></select></div>
+ <div class="tiles" id="stTiles"></div>
+ <div class="card" id="stYear" hidden><div class="st-year"><canvas id="stCanvas" role="img" aria-label="Карточка с итогами года"></canvas><div><h3 id="stYearH"></h3><p class="hint" id="stYearHint"></p><div class="bar"><button class="pri" id="stSave">Сохранить картинкой</button><button id="stCopy">Скопировать текстом</button></div></div></div></div>
+ <div class="empty" id="stEmpty" hidden>За этот период обменов нет. Сделайте первый, и здесь появятся графики.</div>
+ <div id="stBody">
+  <div class="card"><b id="stChartH">Обмены по дням</b><div class="st-leg"><span><i class="st-kok"></i>удачные</span><span><i class="st-kbad"></i>неудачи</span></div><div class="st-ch" id="stChart"></div><details><summary>Показать таблицей</summary><div id="stTable"></div></details></div>
+ </div>
+ <div class="card"><b>Посещаемость вашего форума</b><div class="st-ch" id="stGuests"></div><p class="hint" id="stGuestsHint" style="margin:8px 0 0"></p></div>
+ <div class="st-sum" style="margin-bottom:22px"><div class="card"><b>Лучшие партнёры</b><div id="stPartners"></div><button id="stMore" hidden style="margin-top:12px"></button></div><div class="card"><b>Листовки</b><div id="stFlyers"></div></div></div>
+ <div class="card" id="stNumbers" hidden><span id="stTotal"></span><span class="hint" id="stTotalT"></span></div>
+ <p class="hint">Всё на этой странице считается в вашем браузере. Разработчику уходят только адрес форума-партнёра, получился ли обмен, причина неудачи, время и версия. Тексты, логины и пароли не передаются.</p>
+</section>
 <section id="s-news"><div class="page-h"><div><h2>Что нового?</h2><p>Обновления расширения и важные сообщения от разработчика.</p></div></div>
   <div class="bar"><button id="newsAll">Отметить всё прочитанным</button><span class="hint" id="newsCnt"></span></div>
   <div id="newsList"></div>
