@@ -5,7 +5,7 @@ import { DEFAULT_CONFIG } from './store.js';
 import { topicTitleOnPage, topicSectionOnPage, codeTopicLinks, resolveSelfNick, captureCopyButtons, topicIdOnPage, detectEngine, findCreds, findPrButton, clickPrButton, probeSession, fillLogin, submitLogin, readLoginResult, collectLinks, readCodeBlocks } from './pageprobe.js';
 import { FetchPage } from './fetchpage.js';
 import { Tabber, openReply, sendReply, sleep, notify, navPromise, unblockTab } from './runner.js';
-import { getRuntime, patchRuntime } from './store.js';
+import { getRuntime, patchRuntime, getAdRot, setAdRot } from './store.js';
 import { render } from './spintax.js';
 import { DEFAULT_REPLY } from './store.js';
 
@@ -685,10 +685,10 @@ export async function publishExchange(prep, partner0, cfg, { dry = false, log, h
     const ads = [first, ...(our.adsExtra || []).map((a) => String(a || '').trim())].filter(Boolean);
     let adIdx = 0;
     if (ads.length > 1) {
-      const rt = await getRuntime();
-      adIdx = (Number(rt.adRotation) || 0) % ads.length;
+      adIdx = (await getAdRot()) % ads.length;
       await log(`    листовка ${adIdx + 1} из ${ads.length}`);
     }
+    extra.adNo = adIdx + 1; extra.adOf = ads.length;
     const ourAd = ads[adIdx] || first;
     const replyTpl = our.replyTemplate || DEFAULT_REPLY;
     const MARK = '\u0001AD\u0001';
@@ -711,7 +711,7 @@ export async function publishExchange(prep, partner0, cfg, { dry = false, log, h
     const secs = Math.round((Date.now() - prep.started) / 1000);
     extra.seconds = secs; extra.pageLoads = tp.loads + to.loads;
     if (dry) return { status: r2.status === 'dry_run' ? 'dry_run' : r2.status, error: r2.error, extra };
-    if (r2.status === 'ok' && ads.length > 1) { const rt = await getRuntime(); await patchRuntime({ adRotation: ((Number(rt.adRotation) || 0) + 1) % 1e6 }); }
+    if (r2.status === 'ok' && ads.length > 1) await setAdRot(adIdx + 1);   // следующая листовка — после той, что только что ушла
     if (r2.status === 'ok') { await hooks.after(parHost); await log(`    готово: страниц ${extra.pageLoads}; подготовка ${Math.round((prep.prepMs || 0) / 1000)} с, публикация ${Math.round((Date.now() - tPub) / 1000)} с (с паузами)`); return { status: 'ok', postUrl: r2.postUrl, extra }; }
     return { status: r2.status, error: `у партнёра: ${r2.error || ''}`, extra };
   } catch (e) {

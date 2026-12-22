@@ -96,6 +96,14 @@ export async function getRuntime() {
   const { runtime } = await chrome.storage.local.get('runtime');
   return { enabled: false, nextAllowed: {}, blockedUntil: {}, busyUntil: 0, ...(runtime || {}) };
 }
+// Очередь листовок хранится в своём ключе, а не внутри «runtime»: runtime переписывают целиком десятки мест
+// (паузы, прогресс, кабинет), и счётчик внутри него мог затираться чужой записью.
+export async function getAdRot() {
+  const { adRot, runtime } = await chrome.storage.local.get(['adRot', 'runtime']);
+  return Number.isFinite(adRot) ? adRot : (Number((runtime || {}).adRotation) || 0);
+}
+export async function setAdRot(n) { await chrome.storage.local.set({ adRot: Math.max(0, Math.floor(Number(n) || 0)) }); }
+
 export async function patchRuntime(patch) {
   const r = await getRuntime();
   const n = { ...r, ...patch };
