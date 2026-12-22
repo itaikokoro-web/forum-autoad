@@ -1,5 +1,5 @@
 {
-  "version": "1.29.1",
-  "notes": "настройки: напоминание о привязке почты больше не показывается дважды",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.29.1/forum_autoad_ext.zip"
+  "version": "1.30.0",
+  "notes": "лимиты: повтор у партнёра по календарным дням, полная настройка в кабинете, кнопка «Обнулить лимиты»",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.30.0/forum_autoad_ext.zip"
 }
