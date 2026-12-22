@@ -684,13 +684,15 @@ export async function publishExchange(prep, partner0, cfg, { dry = false, log, h
     // Несколько листовок: первая — основной шаблон, остальные — our.adsExtra (код как есть). Бот разносит их по очереди.
     const ads = [first, ...(our.adsExtra || []).map((a) => String(a || '').trim())].filter(Boolean);
     let adIdx = 0;
+    // короткая подпись листовки: картинка или начало текста
+    const adKey = (a) => { const m = String(a).match(/\[img[^\]]*\]\s*([^\[\s]+)/i); return m ? m[1].slice(0, 300) : String(a).replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); };
     if (ads.length > 1) {
       adIdx = (await getAdRot()) % ads.length;
       // что именно бот видит и берёт: по картинке (или началу текста) каждой листовки, в том порядке, в каком они у него в очереди
       const sig = (a) => { const m = String(a).match(/\[img\]\s*([^\[\s]+)/i); const u = m ? m[1].split('/').slice(-2).join('/') : String(a).replace(/\s+/g, ' ').slice(0, 24); return u; };
       await log(`    листовка ${adIdx + 1} из ${ads.length}: ${sig(ads[adIdx])}  (очередь: ${ads.map(sig).join(' | ')})`);
     }
-    extra.adNo = adIdx + 1; extra.adOf = ads.length;
+    extra.adNo = adIdx + 1; extra.adOf = ads.length; extra.ad = adKey(ads[adIdx] || first);
     const ourAd = ads[adIdx] || first;
     let replyTpl = our.replyTemplate || DEFAULT_REPLY;
     if (ads.length > 1) {
