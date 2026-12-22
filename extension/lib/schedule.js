@@ -26,6 +26,7 @@ const lastTs = (hist, pred) => { let t = 0; for (const e of hist) if (pred(e) &&
 // null - можно публиковать сейчас, иначе причина
 export function dueReason(cfg, job, hist, now, { ignorePauses = false } = {}) {
   const s = cfg.settings;
+  const R = Number(s._resetAt) || 0; if (R) hist = hist.filter((e) => e.ts > R);   // после «Обнулить лимиты» прошлое не считается
   const host = hostOf(job.url);
   const lastOk = lastTs(hist, (e) => e.jobId === job.id && e.status === 'ok');
 
@@ -85,6 +86,17 @@ export function nextWait(cfg, hist, runtime, now, exclude = new Set()) {
 }
 
 // ---- взаимопиар ----
+// День, с которого партнёр снова доступен по «повтору у партнёра» (null — уже доступен)
+export function repeatReadyAt(s, lastOk) {
+  const days = Math.max(0, Number(s.exchangeRepeatDays) || 0);
+  if (!lastOk || !days) return null;
+  if (Number(s.rollingRepeat) === 1) return lastOk + days * 24 * H;          // полными сутками от последнего обмена
+  const d = dayStart(lastOk, s.timezone);                                     // календарными днями: с полуночи N-го дня
+  let t = d + days * 24 * H; t = dayStart(t + 3 * H, s.timezone);             // поправка на переход летнего/зимнего времени
+  return t;
+}
+const fmtDay = (ts, tz) => new Date(ts).toLocaleString('ru-RU', { timeZone: tz, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
 export function dueExchange(cfg, partner, hist, now, pending = 0, { ignoreDaily = false, ignorePauses = false } = {}) {
   const s = cfg.settings;
   const host = hostOf(partner.url);
@@ -93,25 +105,48 @@ export function dueExchange(cfg, partner, hist, now, pending = 0, { ignoreDaily 
   const ourHost = hostOf((cfg.exchange && cfg.exchange.our && cfg.exchange.our.url) || '');
   const ourOf = (e) => e.ourHost || (e.ourPostUrl ? hostOf(e.ourPostUrl) : '');
   const sameOur = (e) => { const o = ourOf(e); return !o || !ourHost || o === ourHost; };
-  const ex = hist.filter((e) => e.kind === 'exchange' && sameOur(e));
+  const exAll = hist.filter((e) => e.kind === 'exchange' && sameOur(e));
+  // «Обнулить лимиты»: обмены и ошибки до этого момента не считаются для дневного лимита, повтора и пауз
+  const R = Number(s._resetAt) || 0;
+  const ex = R ? exAll.filter((e) => e.ts > R) : exAll;
   // история партнёра — по адресу форума, а не по ID записи: удаление и повторное добавление партнёра ничего не сбрасывает
   const mine = ex.filter((e) => e.jobId === partner.id || (host && e.host === host));
   const lastOk = mine.reduce((m, e) => (e.status === 'ok' && e.ts > m ? e.ts : m), 0);
-  // интервал повтора задаёт только админ в кабинете (0 = без интервала, действует только «раз в сутки на форум»)
-  const days = Math.max(0, Number(s.exchangeRepeatDays) || 0);
-  if (lastOk && days > 0 && now - lastOk < days * 24 * H) return 'ещё не созрел';
-  const pauses = [['flood', s.floodPauseMin * 60000], ['error', s.failurePauseHours * H],
-    ['captcha', s.failurePauseHours * H], ['login_failed', s.failurePauseHours * H], ['closed', s.closedPauseHours * H]];
-  for (const [st, p] of pauses) {
-    const t = mine.reduce((m, e) => (e.status === st && e.ts > m ? e.ts : m), 0);
-    if (t && now - t < p && t > lastOk) return `пауза после ${st}`;
+  // повтор у партнёра (задаёт админ): по календарным дням (по умолчанию) или полными сутками
+  const ready = repeatReadyAt(s, lastOk);
+  if (ready && now < ready) return `ещё не созрел (снова можно с ${fmtDay(ready, s.timezone)})`;
+  if (!ignorePauses) {
+    const pauses = [['flood', s.floodPauseMin * 60000], ['error', s.failurePauseHours * H],
+      ['captcha', s.failurePauseHours * H], ['login_failed', s.failurePauseHours * H], ['closed', s.closedPauseHours * H]];
+    for (const [st, p] of pauses) {
+      const t = mine.reduce((m, e) => (e.status === st && e.ts > m ? e.ts : m), 0);
+      if (t && now - t < p && t > lastOk) return `пауза после ${st}`;
+    }
   }
   const d0 = dayStart(now, s.timezone);
-  // на форуме, где сегодня уже была наша реклама (любой партнёр с этим адресом), второй раз за день не рекламируем
-  if (ex.some((e) => e.status === 'ok' && e.ts >= d0 && e.host === host)) return 'сегодня здесь уже была реклама';
+  // на одном форуме (любой партнёр с этим адресом) — не больше N реклам за календарный день (по умолчанию 1).
+  // Это правило защищает форумы партнёров и обнулением не снимается.
+  const perForum = s.exchangePerForumPerDay === undefined || s.exchangePerForumPerDay === null ? 1 : Math.max(0, Number(s.exchangePerForumPerDay) || 0);
+  if (perForum > 0 && exAll.filter((e) => e.status === 'ok' && e.ts >= d0 && e.host === host).length >= perForum) return perForum === 1 ? 'сегодня здесь уже была реклама' : `сегодня здесь уже ${perForum} реклам(ы)`;
   const today = ex.filter((e) => e.status === 'ok' && e.ts >= d0).length;
   if (!ignoreDaily && s.maxExchangesPerDay > 0 && today + pending >= s.maxExchangesPerDay) return 'дневной лимит обменов';
   return null;
+}
+
+// Сводка для окна расширения: действующие лимиты и сколько уже сделано сегодня
+export function limitSummary(cfg, hist, now) {
+  const s = cfg.settings; const d0 = dayStart(now, s.timezone); const R = Number(s._resetAt) || 0;
+  const ourHost = hostOf((cfg.exchange && cfg.exchange.our && cfg.exchange.our.url) || '');
+  const ex = hist.filter((e) => e.kind === 'exchange' && (!ourHost || !e.ourHost || e.ourHost === ourHost));
+  return {
+    perDay: Number(s.maxExchangesPerDay) || 0,
+    today: ex.filter((e) => e.status === 'ok' && e.ts >= d0 && e.ts > R).length,
+    todayAll: ex.filter((e) => e.status === 'ok' && e.ts >= d0).length,
+    repeatDays: Math.max(0, Number(s.exchangeRepeatDays) || 0), rolling: Number(s.rollingRepeat) === 1,
+    perForum: s.exchangePerForumPerDay === undefined || s.exchangePerForumPerDay === null ? 1 : Math.max(0, Number(s.exchangePerForumPerDay) || 0),
+    failH: s.failurePauseHours, closedH: s.closedPauseHours, floodM: s.floodPauseMin,
+    resetAt: R, allowReset: !!s.allowReset,
+  };
 }
 
 export function pickExchange(cfg, hist, runtime, now, { ignoreHours = false, exclude = new Set(), pending = 0, ignoreDaily = false, ignorePauses = false } = {}) {

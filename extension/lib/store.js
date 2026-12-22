@@ -56,15 +56,21 @@ export const DEFAULT_CONFIG = {
 };
 
 // лимиты задаёт администратор в кабинете (общие + для установки); приходят с ext_ping
-const CLOUD_LIMIT_KEYS = ['maxPerDay', 'maxPerThread', 'maxExchangesPerDay', 'exchangeRepeatDays'];
+// exchangePerForumPerDay — сколько раз в календарный день можно рекламироваться на одном форуме (по умолчанию 1, 0 = без ограничения);
+// rollingRepeat — 1: «повтор у партнёра» считается полными сутками (24 ч × N), 0/нет: календарными днями (новый день — с полуночи);
+// allowReset — 1: пользователь может сам обнулить лимиты; resetAt / resetAllAt — время обнуления из кабинета (для установки / для всех).
+const CLOUD_LIMIT_KEYS = ['maxPerDay', 'maxPerThread', 'maxExchangesPerDay', 'exchangeRepeatDays', 'exchangePerForumPerDay',
+  'failurePauseHours', 'closedPauseHours', 'floodPauseMin', 'rollingRepeat', 'allowReset', 'resetAt', 'resetAllAt'];
 export async function getConfig() {
   const { config, runtime } = await chrome.storage.local.get(['config', 'runtime']);
   const c = config || {};
   const cl = ((runtime || {}).cloud || {}).limits || {};
   const limits = {};
   for (const k of CLOUD_LIMIT_KEYS) if (typeof cl[k] === 'number' && cl[k] >= 0) limits[k] = cl[k];
+  const rt = runtime || {};
+  const resetAt = Math.max(Number(rt.limitResetAt) || 0, limits.resetAt || 0, limits.resetAllAt || 0);
   return {
-    settings: { ...DEFAULT_CONFIG.settings, ...(c.settings || {}), ...limits },
+    settings: { ...DEFAULT_CONFIG.settings, ...(c.settings || {}), ...limits, _resetAt: resetAt, allowReset: limits.allowReset === 1 },
     variables: c.variables || { ...DEFAULT_CONFIG.variables },
     templates: c.templates && Object.keys(c.templates).length ? c.templates : { ...DEFAULT_CONFIG.templates },
     jobs: c.jobs || [],
