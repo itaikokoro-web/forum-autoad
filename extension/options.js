@@ -5,7 +5,7 @@ import { initCatalog } from './catalog_ui.js';
 import { explain } from './explain.js';
 import { accountInfo, signIn, signUp, signOut, authFetch } from './lib/account.js';
 import { CLOUD, noPrHosts, effectivePatch, emailState } from './lib/cloud.js';
-import { unfitLocked } from './lib/schedule.js';
+import { unfitLocked, limitSummary } from './lib/schedule.js';
 import { CATALOG } from './lib/catalog.js';
 import { startOmen } from './wishes.js';
 import { applyFestive } from './festive.js';
@@ -332,6 +332,26 @@ async function renderScout() {
 $('scoutGo').onclick = () => { send({ type: 'scoutNow' }); $('scoutGo').disabled = true; $('scoutInfo').textContent = 'идёт разведка… итоги появятся в журнале'; };
 chrome.storage.onChanged.addListener((ch) => { if (ch.runtime && JSON.stringify((ch.runtime.newValue || {}).scout) !== JSON.stringify((ch.runtime.oldValue || {}).scout)) renderScout(); });
 renderScout();
+
+// ---------- лимиты обменов (задаёт админ в кабинете) и «Обнулить лимиты»
+async function renderLimits() {
+  const [c, h] = await Promise.all([getConfig(), getHistory()]);
+  const L = limitSummary(c, h, Date.now());
+  const parts = [];
+  parts.push(L.perDay ? `обменов сегодня: <b>${L.today} из ${L.perDay}</b>` : `обменов сегодня: <b>${L.todayAll}</b> (без дневного лимита)`);
+  parts.push(L.repeatDays ? `повтор у партнёра: <b>через ${L.repeatDays} ${L.repeatDays === 1 ? 'день' : L.repeatDays < 5 ? 'дня' : 'дней'}</b> ${L.rolling ? '(полными сутками)' : '(по календарным дням, с полуночи)'}` : 'повтор у партнёра: <b>на следующий день</b>');
+  parts.push(L.perForum ? `на одном форуме: <b>${L.perForum === 1 ? 'раз' : L.perForum + ' раза'} в день</b>` : 'на одном форуме: <b>без ограничения</b>');
+  if (L.resetAt) parts.push(`обнулено ${new Date(L.resetAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`);
+  $('limText').innerHTML = parts.join(' · ');
+  $('limReset').hidden = !L.allowReset;
+}
+$('limReset').onclick = async () => {
+  if (!confirm('Обнулить лимиты?\n\nДневной счётчик обменов, «повтор у партнёра» и паузы после ошибок начнутся заново. Правило «не больше одной рекламы на форуме в день» останется.')) return;
+  const r = await send({ type: 'resetLimits' });
+  if (r && r.ok === false) alert(r.error); renderLimits();
+};
+chrome.storage.onChanged.addListener((ch) => { if (ch.history || ch.config || (ch.runtime && (JSON.stringify(((ch.runtime.newValue || {}).cloud || {}).limits) !== JSON.stringify(((ch.runtime.oldValue || {}).cloud || {}).limits) || (ch.runtime.newValue || {}).limitResetAt !== (ch.runtime.oldValue || {}).limitResetAt))) renderLimits(); });
+renderLimits();
 
 // ---------- обновления
 function showUpd(u) {

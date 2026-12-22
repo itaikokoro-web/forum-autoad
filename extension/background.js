@@ -525,6 +525,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       case 'stop': stopRequested = true; sendResponse({ ok: true }); break;
       case 'clearBlocks': await patchRuntime({ blockedUntil: {}, nextAllowed: {} }); await addLog('Паузы по форумам сброшены.'); sendResponse({ ok: true }); break;
       case 'status': sendResponse(await status()); break;
+      case 'resetLimits': {   // «Обнулить лимиты»: дневной счётчик, повтор у партнёра и паузы после ошибок начинаются заново
+        const c = await getConfig();
+        if (!c.settings.allowReset) { sendResponse({ ok: false, error: 'обнулять лимиты может только администратор (в кабинете)' }); break; }
+        await patchRuntime({ limitResetAt: Date.now(), blockedUntil: {} });
+        await addLog('Лимиты обнулены: дневной счётчик, повтор у партнёров и паузы после ошибок начинаются заново. Правило «одна реклама на форум в день» остаётся.', 'ok');
+        sendResponse({ ok: true }); break;
+      }
       case 'cloudPing': sendResponse(await cloudPing()); break;
       case 'scoutNow': sendResponse(await scoutRun({ isBusy: () => busy, force: true })); break;
       default: sendResponse({ error: 'unknown' });

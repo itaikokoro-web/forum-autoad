@@ -25,6 +25,7 @@
  .steps li{counter-increment:s;display:flex;gap:9px}
  .steps li::before{content:counter(s);color:var(--bad);font-weight:400}
  .bar{display:flex;gap:12px;margin:20px 0;flex-wrap:wrap;align-items:center}
+ .limbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:-8px 0 16px;color:var(--mut);font-size:13px} .limbar b{color:var(--t);font-weight:500} .limbar button{padding:4px 12px;font-size:13px}
  .ad-extra{margin-top:16px} .ad-extra-h{display:flex;align-items:center;justify-content:space-between;gap:12px} .ad-extra-h label{margin:0}
  .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 34px}
  .card>b:first-child{display:block;font:300 24px/1.2 var(--sans);letter-spacing:.02em;margin-bottom:6px}
@@ -284,6 +285,7 @@ dialog::backdrop{background:rgba(26,29,43,.45);backdrop-filter:blur(2px)}
  </div>
  <div class="bar"><button class="pri" id="addPartner">+ Добавить партнёра</button>
   <button id="exDry">Пробный прогон</button><span style="display:inline-flex;align-items:baseline;gap:8px;margin-left:10px"><span class="hint">Сколько обменов:</span><input id="exCount" type="number" min="1" max="500" value="10" style="width:64px"></span><button id="exNow">Сделать обмены</button><button id="exStop">Стоп</button><button id="exDelAll" style="margin-left:auto;color:var(--bad)">Удалить всех партнёров</button></div>
+ <div class="limbar" id="limBar"><span id="limText"></span><button id="limReset" hidden>Обнулить лимиты</button></div>
  <div class="pskip" id="partSkip"></div>
  <div class="pfilter" id="partFilter"><div class="gtabs" id="pfTabs"></div><input id="pfQ" placeholder="поиск по названию или адресу"></div>
  <div class="pgrid" id="partBody"></div>
