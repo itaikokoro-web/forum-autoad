@@ -1,5 +1,5 @@
 {
-  "version": "1.30.2",
-  "notes": "листовки чередуются у всех: бот сам подставляет их по очереди, даже если в шаблоне ответа стоит готовый баннер. Менять ничего не нужно",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.30.2/forum_autoad_ext.zip"
+  "version": "1.31.0",
+  "notes": "вкладка «Статистика»: обмены по дням, лучшие партнёры, листовки, посещаемость форума; карточка «Итоги года»; номер листовки в журнале",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.31.0/forum_autoad_ext.zip"
 }
