@@ -45,7 +45,7 @@ th{font:600 12px var(--sans);letter-spacing:.05em;text-transform:uppercase;color
 tbody tr:hover td{background:color-mix(in srgb,var(--acS) 45%,transparent)} td small{color:var(--mut);display:block}
 .tag{font:500 12.5px var(--sans);padding:2px 10px;border-radius:999px;background:var(--bg2);color:var(--mut);white-space:nowrap;display:inline-block}
 .tag.ok{color:var(--ok);background:var(--okS)} .tag.bad{color:var(--bad);background:var(--badS)} .tag.warn{color:var(--warn);background:var(--warnS)}
-.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .bar[hidden]{display:none}
 .selbar{background:var(--acS);border-radius:12px;padding:10px 14px;margin-bottom:14px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 26px}
 .mono{font-family:var(--mono);font-size:12.5px}
@@ -898,9 +898,10 @@ function readLimits(map) {
   return Object.keys(out).length ? out : null;
 }
 const BANK = { install: 'установка', account: 'аккаунт', email: 'почта', forum: 'форум' };
+const banWho = (b) => { const u = users.find((x) => x.id === b.src); return u ? pressName({ forum_name: u.forum_name, forum_url: u.forum_url, email: u.account_email }) : b.src_name || 'запись удалена'; };
 function drawBans() {
   $('setAppr').disabled = !accessNew;
-  $('banBody').innerHTML = !accessNew ? noRow(6, 'База ещё не обновлена до 1.32: выполните update_1_32.sql.') : access.bans.length ? access.bans.map((b) => `<tr><td>${esc(b.src_name || 'запись удалена')}</td><td>${BANK[b.kind] || esc(b.kind)}${b.auto ? '<small>поймано при обходе</small>' : ''}</td><td class="${['install', 'account'].includes(b.kind) ? 'mono' : ''}">${esc(b.value)}</td><td>${esc(b.reason || '—')}</td><td>${fmtDT(b.at)}</td><td><button class="sm" data-ban="${b.id}">убрать признак</button></td></tr>`).join('') : noRow(6, 'Никто не отключён.');
+  $('banBody').innerHTML = !accessNew ? noRow(6, 'База ещё не обновлена до 1.32: выполните update_1_32.sql.') : access.bans.length ? access.bans.map((b) => `<tr><td>${esc(banWho(b))}</td><td>${BANK[b.kind] || esc(b.kind)}${b.auto ? '<small>поймано при обходе</small>' : ''}</td><td class="${['install', 'account'].includes(b.kind) ? 'mono' : ''}">${esc(b.value)}</td><td>${esc(b.reason || '—')}</td><td>${fmtDT(b.at)}</td><td><button class="sm" data-ban="${b.id}">убрать признак</button></td></tr>`).join('') : noRow(6, 'Никто не отключён.');
   $('banBody').querySelectorAll('[data-ban]').forEach((x) => x.onclick = async () => {
     const b = access.bans.find((y) => String(y.id) === x.dataset.ban); if (!confirm(`Убрать признак «${BANK[b.kind]}: ${b.value}»? Те, кто попался только из-за него, снова смогут пользоваться Вороном.`)) return;
     must(await sb.rpc('admin_ban_del', { p_ban: b.id })); logAct('Убран признак блокировки', b.kind + ': ' + b.value, { src: b.src }); toast('Убрано'); await loadAccess(); drawBans();
