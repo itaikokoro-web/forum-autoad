@@ -36,6 +36,7 @@ $('toggle').onclick = async () => {
 $('dry').onclick = async () => { await send({ type: 'runNow', dry: true }); };
 $('now').onclick = async () => {
   if (confirm('Сделать обмены с партнёрами, готовыми к обмену? Бот разместит их рекламу у вас и вашу у них.')) await send({ type: 'runNow', dry: false, scope: 'exchange' });
+  else await send({ type: 'pressCancel', action: 'run' });
 };
 $('stop').onclick = () => send({ type: 'stop' });
 $('mailBtn').onclick = () => { chrome.storage.local.set({ goAcc: Date.now() }); chrome.runtime.openOptionsPage(); };

@@ -185,7 +185,7 @@ async function renderPartners() {
     const act = document.createElement('div'); act.className = 'pact';
     const mk = (t, fn, cls) => { const b = document.createElement('button'); b.textContent = t; if (cls) b.className = cls; b.onclick = fn; act.appendChild(b); };
     mk('Проба', () => { send({ type: 'runJob', kind: 'exchange', jobId: p.id, dry: true }); goLog(); });
-    mk('Обмен', () => { if (confirm(`Сделать обмен с «${p.name}» прямо сейчас (будут отправлены 2 сообщения)?`)) { send({ type: 'runJob', kind: 'exchange', jobId: p.id, dry: false }); goLog(); } }, 'pri');
+    mk('Обмен', () => { if (confirm(`Сделать обмен с «${p.name}» прямо сейчас (будут отправлены 2 сообщения)?`)) { send({ type: 'runJob', kind: 'exchange', jobId: p.id, dry: false }); goLog(); } else send({ type: 'pressCancel', action: 'one', kind: 'exchange', jobId: p.id }); }, 'pri');
     mk('Изменить', () => openPartner(p));
     mk('Удалить', () => { if (confirm('Удалить партнёра из списка?')) { cfg.exchange.partners = cfg.exchange.partners.filter((x) => x.id !== p.id); save(); renderPartners(); } }, 'danger');
     card.appendChild(act); body.appendChild(card);
@@ -238,6 +238,7 @@ $('exNow').onclick = () => {
   const n = Math.max(1, Math.min(500, Number($('exCount').value) || 10));
   try { localStorage.setItem('ad_excount', String(n)); } catch {}
   if (confirm(`Сделать до ${n} обменов? Форумы, где сегодня уже была наша реклама, пропускаются. Дневной лимит на этот прогон не действует. Будут отправлены сообщения на ваш форум и на форумы партнёров.`)) { send({ type: 'runNow', dry: false, scope: 'exchange', count: n }); goLog(); }
+  else send({ type: 'pressCancel', action: 'run', want: n });
 };
 $('exStop').onclick = () => send({ type: 'stop' });
 $('clearBlocks2').onclick = async () => { await send({ type: 'clearBlocks' }); renderPaused(); renderPartners(); };

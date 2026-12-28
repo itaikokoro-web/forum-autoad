@@ -7,7 +7,9 @@ import { Tabber } from './lib/runner.js';
 import { executeJob, sleep, clearBlockRules } from './lib/runner.js';
 clearBlockRules();
 import { render, hash } from './lib/spintax.js';
-import { cloudPing, cloudReport, cloudGate, emailState, cloudTopicsSync, cloudTopicsReport, cloudThreadFor, effectivePatch } from './lib/cloud.js';
+import { linkInstall } from './lib/account.js';
+import { press, flushPresses, cleanReason } from './lib/press.js';
+import { cloudPing, cloudReport, cloudGate, cloudAllowed, cloudFresh, emailState, cloudTopicsSync, cloudTopicsReport, cloudThreadFor, effectivePatch } from './lib/cloud.js';
 import { scoutTick, scoutRun } from './lib/scout.js';
 import { queueExchange, flushExchanges, syncNumbers, visitsTick } from './lib/stats.js';
 // форумы «не для пиара» (каталог + админ-кабинет) — обновляем перед каждым выбором партнёров
@@ -93,7 +95,7 @@ async function cloudTick(force) {   // отметка в админ-кабине
   try { const c = (await getRuntime()).cloud; if (force || !c || !c.ts || Date.now() - c.ts > 3 * 3600e3) await cloudPing(); } catch {}
   try { await cloudTopicsSync(!!force); } catch {}
   try { if (!busy) scoutTick(() => busy); } catch {}
-  try { await flushExchanges(); await syncNumbers(); if (!busy) await visitsTick(); } catch {}   // статистика
+  try { await flushPresses(); await flushExchanges(); await syncNumbers(); if (!busy) await visitsTick(); } catch {}   // статистика
 }
 cloudTick(false);
 chrome.alarms.onAlarm.addListener((al) => { if (al.name === 'tick') { tick(); autoUpdateCheck(false); cloudTick(false); } });
@@ -332,7 +334,8 @@ async function withLock(fn) {
 async function tick() {
   await refreshNoPr();
   const rt = await getRuntime();
-  if (!rt.enabled) return;
+  if (!rt.enabled || busy) return;
+  await checkAccess(15 * 60e3);
   if (!(await cloudGate(async () => {}))) {   // доступ отключён в кабинете: по расписанию молча не работаем
     const em = await emailState();   // но про почту напоминаем в журнале (не чаще раза в 6 часов)
     if (em.need && em.blocked && Date.now() - (rt.emailLogTs || 0) > 6 * 3600e3) {
@@ -354,17 +357,39 @@ async function tick() {
 }
 
 // Ручной запуск: обрабатывает всё, что «созрело», игнорируя активные часы.
-async function runNow({ dry, scope = 'all', count = 0 }) {
+// Нажатие кнопки запуска: сразу попадает в журнал кабинета, потом дописывается, чем кончилось (out заполняют runNow и runOne)
+async function pressed(action, info, fn) {
+  const pr = await press(action, info).catch(() => null);
+  const out = { progress: (p) => { if (pr) pr.update(p).catch(() => {}); } };
+  try { await fn(out); }
+  catch (e) { out.outcome = 'error'; out.reason = String(e?.message || e); await addLog('Сбой запуска: ' + out.reason, 'bad'); }
+  finally { const { progress, ...res } = out; if (pr) await pr.end(res).catch(() => {}); }
+}
+async function jobHost(msg) {
+  const c = await getConfig(); const x = msg.kind === 'exchange' ? (c.exchange.partners || []).find((p) => p.id === msg.jobId) : (c.jobs || []).find((j) => j.id === msg.jobId);
+  return x ? hostOf(x.url || x.thread || '') || null : null;
+}
+
+// Доступ проверяем у кабинета, а не по памяти. Если вошли, но почта не привязалась к установке, привязываем ещё раз
+async function checkAccess(maxAge) {
+  try {
+    await cloudFresh(maxAge); const r = await getRuntime();
+    if (r.cloudAuth && r.cloudAuth.access && r.cloud && r.cloud.linked === false && Date.now() - lastLink > 60e3) { lastLink = Date.now(); await linkInstall(); }
+  } catch { /* решит cloudGate */ }
+}
+let lastLink = 0;
+
+async function runNow({ dry, scope = 'all', count = 0, out = {} }) {
   await refreshNoPr();
   count = Math.max(0, Math.floor(Number(count) || 0));
-  await cloudTick(true);
-  if (!(await cloudGate())) return;
+  await cloudTick(true); await checkAccess(60e3);
+  if (!(await cloudGate())) { out.outcome = 'blocked'; out.reason = (await cloudAllowed()).why; return; }
   const runStart = Date.now();
   const started = await withLock(async () => {
     stopRequested = false;
     await addLog((dry ? '— Пробный прогон (ничего не отправляется) —' : '— Публикация сейчас —') + (count ? ` Нужно обменов: ${count}.` : ''));
     const tried = new Set();
-    let n = 0, okN = 0, badN = 0;
+    let n = 0, okN = 0, badN = 0, denied = '';
     if (scope !== 'jobs') {   // ход прогона для журнала: сколько нужно, сколько сделано
       const c0 = await getConfig(), h0 = await getHistory(), r0 = await getRuntime(), t0 = Date.now();
       // кто пойдёт в прогон, а кто нет и почему — пишем в журнал, чтобы число было понятно
@@ -394,6 +419,8 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
     };
     try {
     for (let i = 0; i < 2000 && !stopRequested; i++) {
+      await checkAccess(5 * 60e3); const acc = await cloudAllowed();   // отключили посреди прогона — останавливаемся
+      if (!acc.ok) { denied = acc.why; await addLog(`Прогон остановлен — ${acc.why}.`, 'bad'); break; }
       const cfg = await getConfig();
       const hist = await getHistory();
       const rt = await getRuntime();
@@ -414,7 +441,7 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
           await runUpd({ current: it.p.name });
           const rr = await runExchange(it.p, { dry, prepP: it.prepP, ourTab }); n++;
           if (rr && (rr.status === 'ok' || rr.status === 'dry_run')) okN++; else badN++;
-          await runUpd({ ok: okN, bad: badN, current: '' });
+          await runUpd({ ok: okN, bad: badN, current: '' }); if (out.progress) out.progress({ ok: okN, bad: badN });
           await sleep(300 + Math.random() * 700); continue;
         }
       }
@@ -437,7 +464,7 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
     } finally { await dropPipe(); await runUpd({ active: false, current: '', endedAt: Date.now() }); }
     try {   // итоги прогона — в админ-кабинет (без логинов, паролей и текстов)
       const hh = (await getHistory()).filter((e) => e.kind === 'exchange' && e.ts >= runStart);
-      const fails = hh.filter((e) => !['ok', 'dry_run'].includes(e.status)).map((e) => { const f = flagFor(e); return { host: e.host, code: f ? f.code : e.status, label: f ? f.label : String(e.error || e.status).slice(0, 120) }; });
+      const fails = hh.filter((e) => !['ok', 'dry_run'].includes(e.status)).map((e) => { const f = flagFor(e); return { host: e.host, code: f ? f.code : e.status, label: f ? f.label : cleanReason(e.error || e.status).slice(0, 120) }; });
       cloudReport({ dry, ok: okN, bad: badN, ms: Date.now() - runStart, partners: ((await getConfig()).exchange.partners || []).length, failures: fails });
       // общая карта тем: где реклама работает (тема) и где её нет совсем
       const PERM = new Set(['no_pr', 'no_thread', 'hidden', 'unsupported']);
@@ -448,12 +475,14 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
       }
       cloudTopicsReport(topics);
     } catch {}
+    out.outcome = denied ? 'blocked' : stopRequested ? 'stopped' : n ? 'done' : 'nothing'; if (denied) out.reason = denied; out.ok = okN; out.bad = badN;
     await addLog(stopRequested ? 'Остановлено.' : `Готово. Обработано тем: ${n}${count ? `, удачных обменов: ${okN} из ${count}` : ''}. Остальное опубликуется по расписанию.`);
-    if (n === 0 && !stopRequested && scope !== 'jobs') {
+    if (n === 0 && !stopRequested && !denied && scope !== 'jobs') {
       // ничего не запустилось: объясняем почему, а не молчим
       try {
         const cfg = await getConfig(), hist = await getHistory(), rt = await getRuntime(), now = Date.now();
         const ps = cfg.exchange.partners || [];
+        if (!ps.length) out.reason = 'нет партнёров';
         if (!ps.length) await addLog('Партнёров нет: добавьте их во вкладке «Партнёры» или в «Каталоге форумов».', 'warn');
         else {
           const by = {};
@@ -465,16 +494,19 @@ async function runNow({ dry, scope = 'all', count = 0 }) {
           }
           const lim = cfg.settings.maxExchangesPerDay || 0;
           const line = Object.entries(by).map(([k, v]) => `${v} — ${k}`).join('; ');
+          out.reason = `партнёров ${ps.length}: ${line || 'причина неясна'}`;
           await addLog(`Обмены не запущены. Партнёров ${ps.length}: ${line || 'причина неясна'}.` + (by['дневной лимит обменов'] ? ` Лимит обменов в сутки сейчас ${lim}: поднимите его в «Ещё» → «Обмены с партнёрами».` : ''), 'warn');
         }
       } catch {}
     }
   });
-  if (!started) await addLog('Уже идёт другая задача, подождите.', 'warn');
+  if (!started) { out.outcome = 'busy'; await addLog('Уже идёт другая задача, подождите.', 'warn'); }
 }
 
-async function runOne(jobId, { dry, kind }) {
-  if (!(await cloudGate())) return;
+async function runOne(jobId, { dry, kind, out = {} }) {
+  await checkAccess(0);
+  if (!(await cloudGate())) { out.outcome = 'blocked'; out.reason = (await cloudAllowed()).why; return; }
+  out.outcome = 'nothing';
   const started = await withLock(async () => {
     const cfg = await getConfig();
     if (kind === 'exchange') {
@@ -482,16 +514,18 @@ async function runOne(jobId, { dry, kind }) {
       if (!p) return;
       await addLog(`— ${dry ? 'Проба обмена' : 'Обмен'}: ${p.name} —`);
       await refreshNoPr();
-      if (isNoPr(p.url)) { await addLog(`«${p.name}» отмечен в каталоге как «не для пиара»: рекламы там нет, бот его не трогает.`, 'warn'); return; }
-      await runExchange(p, { dry, src: 'one' });
+      if (isNoPr(p.url)) { await addLog(`«${p.name}» отмечен в каталоге как «не для пиара»: рекламы там нет, бот его не трогает.`, 'warn'); out.reason = 'форум «не для пиара»'; return; }
+      const r = await runExchange(p, { dry, src: 'one' }); const good = !!r && (r.status === 'ok' || r.status === 'dry_run');
+      out.outcome = 'done'; out.ok = good ? 1 : 0; out.bad = good ? 0 : 1;
+      if (!good && r) { const f = flagFor(r); out.reason = f ? f.label : r.error || r.status; }
       return;
     }
     const job = cfg.jobs.find((j) => j.id === jobId);
     if (!job) return;
     await addLog(`— ${dry ? 'Проба' : 'Публикация'}: ${job.forum} —`);
-    await runJob(job, { dry });
+    await runJob(job, { dry }); out.outcome = 'done';
   });
-  if (!started) await addLog('Уже идёт другая задача, подождите.', 'warn');
+  if (!started) { out.outcome = 'busy'; await addLog('Уже идёт другая задача, подождите.', 'warn'); }
 }
 
 async function status() {
@@ -518,6 +552,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         await patchRuntime({ enabled: !!msg.enabled });
         await setBadge(!!msg.enabled);
         await addLog(msg.enabled ? 'Работа по расписанию ВКЛЮЧЕНА (Chrome должен быть открыт).' : 'Работа по расписанию выключена.');
+        press(msg.enabled ? 'on' : 'off', { outcome: 'done' }).catch(() => {});
         if (msg.enabled) tick();
         sendResponse(await status());
         break;
@@ -525,9 +560,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       case 'checkUpdate': sendResponse(await checkUpdate({ install: !!msg.install })); break;
       case 'helperPing': sendResponse(await native({ cmd: 'ping' })); break;
       case 'unflag': { const r = await getRuntime(); const f = { ...(r.partnerFlags || {}) }; if (msg.all) for (const k of Object.keys(f)) delete f[k]; else delete f[msg.id]; await patchRuntime({ partnerFlags: f }); sendResponse({ ok: true }); break; }
-      case 'runNow': runNow({ dry: !!msg.dry, scope: msg.scope || 'all', count: msg.count || 0 }); sendResponse({ started: true }); break;
-      case 'runJob': runOne(msg.jobId, { dry: !!msg.dry, kind: msg.kind }); sendResponse({ started: true }); break;
-      case 'stop': stopRequested = true; sendResponse({ ok: true }); break;
+      case 'runNow': pressed('run', { dry: !!msg.dry, want: Math.floor(Number(msg.count) || 0) }, (out) => runNow({ dry: !!msg.dry, scope: msg.scope || 'all', count: msg.count || 0, out })); sendResponse({ started: true }); break;
+      case 'runJob': pressed('one', { dry: !!msg.dry, target: await jobHost(msg) }, (out) => runOne(msg.jobId, { dry: !!msg.dry, kind: msg.kind, out })); sendResponse({ started: true }); break;
+      case 'pressCancel': press(msg.action === 'one' ? 'one' : 'run', { want: Math.floor(Number(msg.want) || 0), target: msg.action === 'one' ? await jobHost(msg) : null, outcome: 'cancelled' }).catch(() => {}); sendResponse({ ok: true }); break;   // нажали кнопку, но в вопросе выбрали «Отмена»
+      case 'stop': stopRequested = true; press('stop', { outcome: 'done' }).catch(() => {}); sendResponse({ ok: true }); break;
       case 'clearBlocks': await patchRuntime({ blockedUntil: {}, nextAllowed: {} }); await addLog('Паузы по форумам сброшены.'); sendResponse({ ok: true }); break;
       case 'status': sendResponse(await status()); break;
       case 'resetLimits': {   // «Обнулить лимиты»: дневной счётчик, повтор у партнёра и паузы после ошибок начинаются заново
