@@ -1,5 +1,5 @@
 {
-  "version": "1.31.0",
-  "notes": "вкладка «Статистика»: обмены по дням, лучшие партнёры, листовки, посещаемость форума; карточка «Итоги года»; номер листовки в журнале",
-  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.31.0/forum_autoad_ext.zip"
+  "version": "1.32.0",
+  "notes": "проверка доступа перед каждым запуском; если нет связи с кабинетом больше 3 дней, бот ждёт связи; разработчику видно, когда нажимали кнопки запуска; из причин неудач убраны имена входа",
+  "zip": "https://github.com/itaikokoro-web/forum-autoad/releases/download/v1.32.0/forum_autoad_ext.zip"
 }
