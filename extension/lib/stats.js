@@ -4,6 +4,7 @@
 import { getConfig, getRuntime, patchRuntime } from './store.js';
 import { identity, rpc } from './cloud.js';
 import { charsetOf } from './fetchpage.js';
+import { cleanReason } from './press.js';
 
 const hostKey = (u) => { try { return new URL(/^https?:/.test(u) ? u : 'https://' + u).host.replace(/^www\./, '').toLowerCase(); } catch { return String(u || '').toLowerCase(); } };
 const DAY = 864e5;
@@ -20,7 +21,7 @@ export function queueExchange({ status, host, src, ms, flag, error }) {
   const ok = status === 'ok';
   const it = { eid: crypto.randomUUID().replace(/-/g, '').slice(0, 20), ts: Date.now(), host: hostKey(host), ok, src: src || 'manual',
     ms: Math.max(0, Math.round(ms || 0)), v: chrome.runtime.getManifest().version };
-  if (!ok) { it.code = flag ? flag.code : status; it.label = flag ? flag.label : String(error || status).replace(/https?:\/\/\S+/g, '').slice(0, 120); }
+  if (!ok) { it.code = flag ? flag.code : status; it.label = flag ? flag.label : cleanReason(error || status).slice(0, 120); }
   return locked(async () => { const q = await getQ(); q.push(it); await chrome.storage.local.set({ xq: q.slice(-Q_MAX) }); });
 }
 let flushing = false, nextTry = 0;

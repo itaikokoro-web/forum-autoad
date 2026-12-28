@@ -1,5 +1,5 @@
 // Связь с админ-кабинетом (Supabase). Передаётся: случайный ID установки, название и адрес «Нашего форума»,
-// версия, число партнёров, итоги прогонов и обмены по форумам (адрес, получилось или нет, причина). Тексты, логины и пароли НЕ передаются.
+// версия, число партнёров, итоги прогонов и обмены по форумам (адрес, получилось или нет, причина), нажатия кнопок запуска. Тексты, логины и пароли НЕ передаются.
 import { getConfig, getRuntime, patchRuntime, addLog } from './store.js';
 
 export const CLOUD = {
@@ -29,14 +29,18 @@ export async function rpc(fn, body) {
 }
 
 // Отметка «на связи»: получаем статус доступа, тариф, объявления и общие настройки (правки каталога).
+// форумы, куда бот кладёт чужую рекламу: «Наш форум» и форум нашей рекламной темы (обычно это один адрес)
+const ourHosts = (cfg) => { const o = cfg.exchange.our || {}; return [...new Set([o.url, o.adThread].filter(Boolean).map(hostKey).filter(Boolean))].sort(); };
 export async function cloudPing() {
   const { id, secret } = await identity();   // ID создаём сразу: он нужен и без кабинета (показывается в «Ещё»)
   if (!on()) return null;
   try {
     const cfg = await getConfig(); const our = cfg.exchange.our || {};
+    const hosts = ourHosts(cfg);
+    if (hosts.length > 1) { try { await rpc('ext_hosts', { p_id: id, p_secret: secret, p_hosts: hosts }); } catch { /* кабинет ещё не обновлён до 1.32 */ } }
     const res = await rpc('ext_ping', { p_id: id, p_secret: secret, p_version: chrome.runtime.getManifest().version,
       p_forum_name: our.name || '', p_forum_url: our.url || '', p_partners: (cfg.exchange.partners || []).length });
-    await patchRuntime({ cloud: { ...res, ts: Date.now() } });
+    await patchRuntime({ cloud: { ...res, ts: Date.now(), hosts: hosts.join(' ') } });
     return res;
   } catch (e) {
     const r = await getRuntime();
@@ -56,7 +60,7 @@ export async function cloudReport({ dry, ok, bad, ms, partners, failures }) {
 }
 
 // Можно ли работать: доступ не отозван, а если включена обязательная подписка — она оплачена.
-// Если кабинет недоступен, работаем по последнему известному ответу.
+// Если кабинет недоступен, работаем по последнему ответу, но не дольше 3 дней (settings.offline_hours); чистая установка без ответа не запускается.
 // Привязка почты обязательна. Для тех, у кого расширение уже стояло, действует льготный срок (по умолчанию 7 дней);
 // у новой установки его нет. Администратор может отключить требование (settings.require_email = false) или изменить срок (settings.email_grace_days).
 export async function emailState() {
@@ -77,14 +81,28 @@ export async function cloudAllowed() {
   const em = await emailState();
   if (em.need && em.blocked) return { ok: false, code: 'email', why: 'привяжите почту: «Ещё» → «Аккаунт» → «Регистрация» или «Войти»' };
   const c = (await getRuntime()).cloud;
-  if (!c) return { ok: true };
-  if (c.status === 'blocked') return { ok: false, why: 'доступ к боту отключён' + (c.block_reason ? `: ${c.block_reason}` : '') };
+  const noLink = 'нет связи с кабинетом, доступ не проверить. Проверьте интернет (или VPN) и запустите ещё раз';
+  if (!c || !c.ts) return { ok: false, code: 'offline', why: noLink };
+  if (c.status === 'blocked' && c.pending) return { ok: false, code: 'pending', why: 'новая установка ждёт одобрения разработчика' };
+  if (c.status === 'blocked') return { code: 'blocked', ok: false, why: 'доступ к боту отключён' + (c.block_reason ? `: ${c.block_reason}` : '') };
+  const oh = Number(c.settings && c.settings.offline_hours); const age = Date.now() - c.ts;
+  if (age > (Number.isFinite(oh) && oh > 0 ? oh : 72) * 3600e3 || age < -3600e3) return { ok: false, code: 'offline', why: noLink };
+  if (c.hosts !== undefined && c.hosts !== ourHosts(await getConfig()).join(' ')) return { ok: false, code: 'offline', why: noLink };   // форум сменили, а кабинет о нём ещё не знает
+  if (!em.need && c.linked === false && !(c.settings && c.settings.require_email === false)) return { ok: false, code: 'link', why: 'почта не привязалась к этой установке: выйдите из аккаунта и войдите снова' };
   const need = c.settings && c.settings.require_plan === true;
   if (need) {
     const paid = c.plan && c.plan !== 'free' && (!c.paid_until || new Date(c.paid_until).getTime() > Date.now());
     if (!paid) return { ok: false, why: 'нужна подписка: оплатите её и сообщите свой ID из «Ещё» → «Аккаунт»' };
   }
   return { ok: true };
+}
+
+// Свежий ответ кабинета: перед запуском всегда, по расписанию и во время прогона — если прошлому больше maxAge
+let lastTry = 0;
+export async function cloudFresh(maxAge = 0) {
+  const c = (await getRuntime()).cloud; const cfg = await getConfig();
+  const stale = !c || !c.ts || Date.now() - c.ts > maxAge || c.hosts !== ourHosts(cfg).join(' ');
+  if (stale && (!maxAge || Date.now() - lastTry > 60e3)) { lastTry = Date.now(); await cloudPing(); }
 }
 
 export async function cloudGate(log = addLog) {
