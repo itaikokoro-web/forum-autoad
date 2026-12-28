@@ -76,7 +76,7 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
  <aside class="side">
   <div class="brand" style="display:flex;align-items:center;gap:10px"><img src="raven.svg" alt="" style="width:40px;height:40px;flex:none"><div><b>Ворон</b><small>кабинет разработчика</small></div></div>
   <nav id="nav">
-   <button data-t="users" class="on">Пользователи</button><button data-t="accounts">Аккаунты</button><button data-t="fb">Обратная связь <em id="aFbBadge" class="nb" style="font-style:normal"></em></button><button data-t="stats">Статистика</button>
+   <button data-t="users" class="on">Пользователи</button><button data-t="accounts">Аккаунты</button><button data-t="fb">Обратная связь <em id="aFbBadge" class="nb" style="font-style:normal"></em></button><button data-t="press">Кто запускал</button><button data-t="stats">Статистика</button>
    <button data-t="cat">Каталог</button><button data-t="scout">Разведка и карта тем</button><button data-t="log">Журнал действий</button><button data-t="ann">Объявления</button><button data-t="ban">Баннеры</button><button data-t="set">Доступ и подписка</button>
   </nav>
   <div class="side-foot"><div id="who"></div><button class="sm" id="logout" style="margin-top:10px">Выйти</button></div>
@@ -88,7 +88,7 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
    <div class="tiles" id="uTiles"></div>
    <div class="bar selbar" id="selBar" hidden><b id="selN"></b><button class="pri" id="selLim">Лимиты…</button><button id="selPlan">Тариф…</button><button id="selNote">Заметка…</button><button class="danger" id="selOff">Отключить</button><button id="selOn">Включить</button><button id="selClear" style="margin-left:auto">Снять выбор</button></div>
    <div class="card" style="padding:0;overflow:auto"><table><thead><tr>
-    <th style="width:36px"><input type="checkbox" id="selAll" style="width:auto" title="выбрать всех в списке"></th><th data-s="forum_name">Форум</th><th data-s="version">Версия</th><th data-s="last_seen">Был на связи</th><th data-s="partners">Партнёров</th>
+    <th style="width:36px"><input type="checkbox" id="selAll" style="width:auto" title="выбрать всех в списке"></th><th data-s="forum_name">Форум</th><th data-s="version">Версия</th><th data-s="last_seen">Был на связи</th><th data-s="last_press">Последний запуск</th><th data-s="partners">Партнёров</th>
     <th data-s="ok_total">Обменов</th><th data-s="plan">Тариф</th><th data-s="status">Доступ</th></tr></thead><tbody id="uBody"></tbody></table></div>
   </section>
 
@@ -165,6 +165,16 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
     <textarea id="scIds" rows="3"></textarea><div class="bar" style="margin-top:10px"><button class="pri" id="scIdsSave">Сохранить</button></div></div>
   </section>
 
+  <section id="s-press">
+   <div class="page-h"><div><h2>Кто запускал</h2><p>Каждое нажатие кнопок запуска: кто, когда и чем кончилось. Видно и тех, у кого бот не запустился, и тех, кто нажал и передумал.</p></div>
+    <div class="bar"><select id="prDays" style="width:auto" aria-label="Период"><option value="1">сутки</option><option value="7" selected>7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select><button id="prReload">Обновить</button></div></div>
+   <div class="card hint" id="prOld" style="display:none">База ещё не обновлена до 1.32. Выполните <code>docs/admin/update_1_32.sql</code> в Supabase.</div>
+   <div class="tiles" id="prTiles"></div>
+   <div class="bar" style="margin-bottom:16px"><select id="prUser" style="width:auto;max-width:320px" aria-label="Пользователь"></select><select id="prKind" style="width:auto" aria-label="Что показать"><option value="">все нажатия</option><option value="go">только обмены</option><option value="bad">не запустилось</option><option value="dry">пробы</option><option value="sched">расписание и «Стоп»</option></select></div>
+   <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>Когда</th><th>Пользователь</th><th>Что нажал</th><th>Чем кончилось</th><th>Удачных</th><th>Неудач</th></tr></thead><tbody id="prBody"></tbody></table></div>
+   <p class="hint" id="prNote" style="margin-top:12px"></p>
+  </section>
+
   <section id="s-log">
    <div class="page-h"><div><h2>Журнал действий</h2><p>Что менялось в кабинете и кем. Большинство правок можно откатить одной кнопкой. Нужна таблица из <code>update_1_30.sql</code>.</p></div>
     <div class="bar"><input id="lgQ" placeholder="поиск по журналу" style="width:260px"><button id="lgReload">Обновить</button></div></div>
@@ -201,7 +211,11 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
     <p class="hint">Действуют у всех пользователей, если в «Пользователях» им не заданы свои. Пустое поле — значение по умолчанию (в скобках), 0 — без ограничения. «Повтор у партнёра» по календарным дням: при 1 дне партнёр снова доступен сразу после полуночи, а не через 24 часа. Расширение получит изменения при следующей связи (до 3 часов или сразу при запуске обменов).</p>
     <div class="grid" id="gLimGrid"></div>
     <div class="bar" style="margin-top:16px"><button class="pri" id="gLimSave">Сохранить лимиты</button><button id="gLimReset">Обнулить лимиты всем</button><span class="hint" id="gLimInfo"></span></div></div>
-   <div class="card"><b>Как отключить пользователя</b><p class="hint">В «Пользователях» откройте строку и выберите «Доступ: отключён». Расширение перестанет запускать прогоны при следующей связи с кабинетом (обычно в течение 3 часов или сразу при нажатии «Сделать обмены»).</p></div>
+   <div class="card"><b>Одобрять новых вручную</b>
+    <p class="hint">Самая строгая защита. Каждая новая установка ждёт, пока вы не включите ей доступ в «Пользователях». Даже новая почта и новый форум не помогут обойти блокировку. Те, кто уже пользуется, и те, кто переустановил Ворона и вошёл в свой аккаунт, проходят сами.</p>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:15px"><input type="checkbox" id="setAppr" style="width:auto"> пускать новых только после одобрения</label></div>
+   <div class="card"><b>Под запретом</b><p class="hint">В «Пользователях» откройте строку и выберите «Доступ: отключён». Под запрет сразу попадают установка, аккаунт, почта и форум. Совпадёт хоть что-то одно, и бот не запустится, даже если Ворона переустановить или завести новую почту. Если у форума несколько админов и другой ни при чём, уберите признак «форум».</p>
+    <div style="overflow:auto"><table><thead><tr><th>Кого отключили</th><th>Признак</th><th>Значение</th><th>Причина</th><th>Когда</th><th></th></tr></thead><tbody id="banBody"></tbody></table></div></div>
   </section>
  </main>
 </div>
@@ -215,11 +229,12 @@ dialog{border:1px solid var(--b2);background:var(--card);color:var(--t);padding:
 </form></dialog>
 <dialog id="uDlg"><form method="dialog" id="uForm">
  <h3 id="dTitle" style="font-size:22px"></h3><div class="hint mono" id="dId" style="margin-top:6px;user-select:all"></div><div class="hint" id="dMeta" style="margin-top:6px"></div>
- <div class="bar" style="margin:10px 0 0"><button type="button" id="dPwd" hidden>Сбросить пароль аккаунта</button><span class="hint" id="dAcc"></span></div>
+ <div class="bar" style="margin:10px 0 0"><button type="button" id="dPress">Все запуски</button><button type="button" id="dPwd" hidden>Сбросить пароль аккаунта</button><span class="hint" id="dAcc"></span></div>
  <div class="grid"><div><label>Тариф</label><select id="dPlan"><option value="free">бесплатный</option><option value="basic">базовый</option><option value="pro">pro</option></select></div>
   <div><label>Оплачено до</label><input type="date" id="dPaid"></div>
   <div><label>Доступ</label><select id="dStatus"><option value="active">включён</option><option value="blocked">отключён</option></select></div>
   <div><label>Причина отключения (увидит пользователь)</label><input id="dReason"></div></div>
+ <div class="hint" id="dBan" style="margin-top:8px"></div>
  <label>Лимиты для этого пользователя (пустое поле = как в общих лимитах, 0 = без ограничения)</label>
 <div class="grid" id="dLimGrid"></div>
 <div class="bar" style="margin:10px 0 0"><button type="button" id="dLimReset">Обнулить лимиты сейчас</button><span class="hint" id="dLimResetInfo"></span></div>
@@ -276,17 +291,26 @@ $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); 
 document.querySelectorAll('#nav button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === 's-' + b.dataset.t));
-  ({ users: loadUsers, accounts: loadAccounts, fb: loadFb, stats: loadStats, cat: loadCat, scout: loadScout, log: loadLog, ann: loadAnn, ban: loadBan, set: loadSet })[b.dataset.t]();
+  ({ users: loadUsers, accounts: loadAccounts, fb: loadFb, press: loadPress, stats: loadStats, cat: loadCat, scout: loadScout, log: loadLog, ann: loadAnn, ban: loadBan, set: loadSet })[b.dataset.t]();
 });
 
 // ---------- пользователи
 let users = [], sortK = 'last_seen', sortDir = -1;
+let access = { installs: {}, bans: [] }, accessNew = false;
+async function loadAccess() {   // запреты и ожидающие одобрения (база 1.32 и новее)
+  const r = await sb.rpc('admin_access'); accessNew = !r.error; if (r.error && !/PGRST202|42883/.test(r.error.code || '')) must(r);
+  access = r.data && r.data.installs ? r.data : { installs: {}, bans: [] };
+}
+const BAN = { install: 'эта установка', account: 'тот же аккаунт', email: 'та же почта', forum: 'тот же форум' };
+const banWhy = (a) => `${BAN[a.kind] || esc(a.kind)}${['email', 'forum'].includes(a.kind) ? ': ' + esc(a.value) : ''}`;
 async function loadUsers() {
-  users = must(await sb.rpc('admin_list_users'));
+  const [ul, pl] = await Promise.all([sb.rpc('admin_list_users'), sb.rpc('admin_press_last'), loadAccess()]);
+  users = must(ul); const last = pl.error ? {} : pl.data || {};   // до обновления базы 1.32 столбец пустой
+  for (const u of users) { u.last_press = (last[u.id] || {}).last || ''; u.press7 = (last[u.id] || {}).n7 || 0; u.acc = access.installs[u.id] || null; }
   const now = Date.now(), d = 86400e3;
   const act7 = users.filter((u) => now - new Date(u.last_seen) < 7 * d).length;
   const paid = users.filter((u) => u.plan !== 'free' && (!u.paid_until || new Date(u.paid_until) > now)).length;
-  $('uTiles').innerHTML = [[users.length, 'всего установок'], [act7, 'были на связи за 7 дней'], [paid, 'с действующей подпиской'], [users.filter((u) => u.status === 'blocked').length, 'отключено']]
+  $('uTiles').innerHTML = [[users.length, 'всего установок'], [act7, 'были на связи за 7 дней'], [paid, 'с действующей подпиской'], [users.filter((u) => u.status === 'blocked' || (u.acc && u.acc.kind)).length, 'отключено'], ...(users.some((u) => u.acc && u.acc.pending) ? [[users.filter((u) => u.acc && u.acc.pending).length, 'ждут одобрения']] : [])]
     .map(([n, t]) => `<div class="tile"><b>${n}</b><span>${t}</span></div>`).join('');
   drawUsers();
 }
@@ -299,11 +323,11 @@ function drawUsers() {
     return `<tr data-id="${u.id}" style="cursor:pointer">
     <td onclick="event.stopPropagation()"><input type="checkbox" class="selU" data-id="${u.id}" style="width:auto" ${sel.has(u.id) ? 'checked' : ''}></td>
     <td><b style="font-weight:500">${esc(u.forum_name || 'без названия')}</b><small>${u.forum_url ? `<a href="${esc(u.forum_url)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()">${esc(u.forum_url.replace(/^https?:\/\//, ''))}</a>` : '«Наш форум» не заполнен'}</small><small>${u.account_email ? esc(u.account_email) : 'аккаунт не привязан'}</small><small class="mono" style="user-select:all">${u.id}</small>${u.note ? `<small>✎ ${esc(u.note)}</small>` : ''}${limText(u.limits) ? `<small>⚙ ${limText(u.limits)}</small>` : ''}</td>
-    <td>${esc(u.version || '—')}</td><td>${ago(u.last_seen)}<small>с ${fmtDT(u.created_at).slice(0, 8)}</small></td><td>${u.partners ?? '—'}</td>
+    <td>${esc(u.version || '—')}</td><td>${ago(u.last_seen)}<small>с ${fmtDT(u.created_at).slice(0, 8)}</small></td><td>${u.last_press ? `${ago(u.last_press)}<small>${pressWhen(u.last_press)} · за 7 дней: ${u.press7}</small>` : '—'}</td><td>${u.partners ?? '—'}</td>
     <td>${u.ok_total}<small>неудач ${u.bad_total} · прогонов ${u.runs_total}</small></td>
     <td><span class="tag ${u.plan !== 'free' ? (exp ? 'warn' : 'ok') : ''}">${esc(PLAN[u.plan] || u.plan)}</span>${u.paid_until ? `<small>${exp ? 'истекло' : 'до'} ${new Date(u.paid_until).toLocaleDateString('ru-RU')}</small>` : ''}</td>
-    <td>${u.status === 'blocked' ? `<span class="tag bad">отключён</span>${u.block_reason ? `<small>${esc(u.block_reason)}</small>` : ''}` : '<span class="tag ok">включён</span>'}</td></tr>`; }).join('')
-    : '<tr><td colspan="8" class="empty">Пока никого. Пользователи появятся, когда их расширение обновится и выйдет на связь.</td></tr>';
+    <td>${u.acc && u.acc.pending && u.status !== 'blocked' ? '<span class="tag warn">ждёт одобрения</span>' : u.acc && u.acc.kind && u.status !== 'blocked' ? `<span class="tag bad">отключён: обход</span><small>${banWhy(u.acc)}</small>` : u.status === 'blocked' ? `<span class="tag bad">отключён</span>${u.block_reason ? `<small>${esc(u.block_reason)}</small>` : ''}` : '<span class="tag ok">включён</span>'}</td></tr>`; }).join('')
+    : '<tr><td colspan="9" class="empty">Пока никого. Пользователи появятся, когда их расширение обновится и выйдет на связь.</td></tr>';
   $('uBody').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => openUser(tr.dataset.id));
   $('uBody').querySelectorAll('.selU').forEach((c) => c.onchange = () => { c.checked ? sel.add(c.dataset.id) : sel.delete(c.dataset.id); drawSel(); });
   shown = list.map((u) => u.id); drawSel();
@@ -322,7 +346,8 @@ async function bulkInst(patch, msg) {
   logAct(msg, ids.length + ' уст.', patch, prev); toast(`${msg}: ${ids.length}`); sel.clear(); loadUsers();
 }
 $('selOff').onclick = () => { const r = prompt(`Отключить доступ у выбранных (${sel.size}). Причина (увидят пользователи):`, ''); if (r === null) return; bulkInst({ status: 'blocked', block_reason: r.trim() || null }, 'Доступ отключён'); };
-$('selOn').onclick = () => { if (confirm(`Включить доступ у выбранных (${sel.size})?`)) bulkInst({ status: 'active', block_reason: null }, 'Доступ включён'); };
+$('selOn').onclick = () => { if (confirm(`Включить доступ у выбранных (${sel.size})? Запрет снимется и с их аккаунтов, почты и форумов.`)) unbanSel(); };
+async function unbanSel() { if (accessNew) for (const id of [...sel]) must(await sb.rpc('admin_unban', { p_id: id })); bulkInst({ status: 'active', block_reason: null }, 'Доступ включён'); }
 $('selPlan').onclick = () => { const v = prompt(`Тариф для выбранных (${sel.size}): free, basic или pro`, 'free'); if (v === null) return; const k = v.trim().toLowerCase(); if (!PLAN[k]) { toast('Нужно: free, basic или pro'); return; } bulkInst({ plan: k }, 'Тариф изменён: ' + PLAN[k]); };
 $('selNote').onclick = () => { const v = prompt(`Заметка для выбранных (${sel.size}); пусто — убрать заметки:`, ''); if (v === null) return; bulkInst({ note: v.trim() || null }, 'Заметка изменена'); };
 $('selLim').onclick = async () => { limGrid('lLimGrid', 'l', await loadGLimits()); $('lTitle').textContent = `Лимиты для выбранных: ${sel.size}`; $('lDlg').showModal(); };
@@ -351,9 +376,13 @@ async function openUser(id) {
   $('dMeta').textContent = `${cur.forum_url || '—'} · версия ${cur.version || '—'} · на связи ${ago(cur.last_seen)}`;
   if (![...$('dPlan').options].some((o) => o.value === cur.plan)) $('dPlan').add(new Option(cur.plan, cur.plan));
   $('dAcc').textContent = cur.account_email ? 'Аккаунт: ' + cur.account_email : 'Аккаунт не привязан';
+  $('dPress').onclick = () => { prWho = cur.id; $('uDlg').close(); document.querySelector('#nav [data-t=press]').click(); };
   $('dPwd').hidden = !cur.user_id; $('dPwd').onclick = () => openPwd(cur.user_id, cur.account_email);
   $('dPlan').value = cur.plan; $('dPaid').value = cur.paid_until ? cur.paid_until.slice(0, 10) : '';
-  $('dStatus').value = cur.status; $('dReason').value = cur.block_reason || ''; $('dNote').value = cur.note || '';
+  const a = cur.acc || {}; cur.shown = cur.status === 'blocked' || a.kind ? 'blocked' : a.pending ? 'pending' : 'active';
+  if ($('dStatus').querySelector('[value=pending]')) $('dStatus').querySelector('[value=pending]').remove(); if (cur.shown === 'pending') $('dStatus').add(new Option('ждёт одобрения', 'pending'));
+  $('dBan').textContent = a.kind && cur.status !== 'blocked' ? `Заблокирован автоматически, совпало: ${BAN[a.kind] || a.kind}${['email', 'forum'].includes(a.kind) ? ' (' + a.value + ')' : ''}. Если включить, блокировка снимется целиком, и с первой установки тоже.` : cur.status === 'blocked' ? 'Под запретом установка, аккаунт, почта и форум. Если включить, снимется со всего.' : '';
+  $('dStatus').value = cur.shown; $('dReason').value = cur.block_reason || ''; $('dNote').value = cur.note || '';
   const lim = cur.limits || {};
   limGrid('dLimGrid', 'd', await loadGLimits()); limFill('d', lim);
   $('dLimResetInfo').textContent = lim.resetAt ? 'обнулено ' + new Date(lim.resetAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
@@ -361,9 +390,11 @@ async function openUser(id) {
 }
 $('uForm').onsubmit = async (e) => {
   if (e.submitter && e.submitter.value !== 'save') return;
+  const pick = $('dStatus').value; const want = pick === 'blocked' ? (cur.status === 'blocked' || cur.shown !== 'blocked' ? 'blocked' : cur.status) : 'active';   // попавшийся на обходе остаётся под общим запретом
+  if (pick === 'active' && cur.shown !== 'active' && accessNew) must(await sb.rpc('admin_unban', { p_id: cur.id }));
   const prevU = { plan: cur.plan, paid_until: cur.paid_until ?? null, status: cur.status, block_reason: cur.block_reason ?? null, note: cur.note ?? null, limits: cur.limits ?? null };
   must(await sb.from('installs').update({ plan: $('dPlan').value, paid_until: $('dPaid').value ? new Date($('dPaid').value + 'T23:59:59').toISOString() : null,
-    status: $('dStatus').value, block_reason: $('dReason').value.trim() || null, note: $('dNote').value.trim() || null,
+    status: want, block_reason: $('dReason').value.trim() || null, note: $('dNote').value.trim() || null,
     limits: limRead('d', cur.limits || {}) }).eq('id', cur.id));
   logAct('Изменён пользователь', cur.forum_name || cur.id, { plan: $('dPlan').value, status: $('dStatus').value }, [{ table: 'installs', key: { id: cur.id }, patch: prevU }]);
   toast('Сохранено'); loadUsers();
@@ -501,6 +532,44 @@ $('fbAStatus').onclick = async () => {
   await loadFb(); await openFb(fbCur.id);
 };
 $('fbAF').onchange = drawFb; $('fbAR').onclick = loadFb;
+
+// ---------- статистика
+// ---------- кто запускал
+let presses = [], prWho = '';
+const pressWhen = (t) => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const pressName = (p) => p.forum_name || (p.forum_url || '').replace(/^https?:\/\//, '').replace(/\/$/, '') || p.email || 'без названия';
+function pressWhat(p) {
+  if (p.action === 'on') return 'Включил расписание'; if (p.action === 'off') return 'Выключил расписание'; if (p.action === 'stop') return '«Остановить»';
+  if (p.action === 'one') return (p.dry ? 'Проба с одним форумом' : 'Обмен с одним форумом') + (p.target ? `<small>${esc(p.target)}</small>` : '');
+  return p.dry ? 'Пробный прогон' : 'Запустил обмены' + (p.want ? `<small>просил до ${p.want}</small>` : '');
+}
+const pressDead = (p) => p.outcome === 'started' && Date.now() - new Date(p.upd) > 20 * 60e3;   // давно нет вестей: закрыли Chrome или уснул компьютер
+function pressEnd(p) {
+  const t = (c, x, why) => `<span class="tag ${c}">${x}</span>${why ? `<small>${esc(why)}</small>` : ''}`; const mins = Math.max(1, Math.round((p.ms || 0) / 60e3));
+  if (['on', 'off', 'stop'].includes(p.action)) return '—';
+  if (pressDead(p)) return t('warn', 'прервалось', 'закрыли Chrome или пропала связь');
+  return ({ started: () => t('ok', 'идёт сейчас'), done: () => (p.ok || !p.bad ? t('ok', 'закончил', p.action === 'run' ? `за ${mins} мин` : '') : t('bad', 'не получилось', p.reason)), old: () => t('ok', 'закончил', `за ${mins} мин`),
+    stopped: () => t('warn', 'остановил сам', `через ${mins} мин`), nothing: () => t('warn', 'нечего запускать', p.reason), blocked: () => t('bad', 'бот не пустил', p.reason), busy: () => t('warn', 'уже шёл другой запуск'), cancelled: () => t('', 'передумал', 'нажал «Отмена»'), error: () => t('bad', 'сбой', p.reason) }[p.outcome] || (() => esc(p.outcome)))();
+}
+const isGo = (p) => ['run', 'one'].includes(p.action);
+function drawPress() {
+  const k = $('prKind').value; prWho = $('prUser').value;
+  const bad = (p) => isGo(p) && (['nothing', 'blocked', 'busy', 'cancelled', 'error'].includes(p.outcome) || pressDead(p));
+  const mine = presses.filter((p) => !prWho || p.install_id === prWho);
+  const list = mine.filter((p) => (k === 'go' ? isGo(p) && !p.dry : k === 'bad' ? bad(p) : k === 'dry' ? p.dry : k === 'sched' ? !isGo(p) : true));
+  const go = mine.filter((p) => isGo(p) && !p.dry);
+  $('prTiles').innerHTML = tilesHtml([[go.length, 'раз нажали запуск обменов'], [new Set(go.map((p) => p.install_id)).size, 'разных пользователей'], [mine.filter(bad).length, 'не запустилось или прервалось'], [go.length ? pressWhen(go[0].ts) : '—', 'последнее нажатие']]);
+  $('prBody').innerHTML = list.length ? list.map((p) => `<tr><td style="white-space:nowrap">${pressWhen(p.ts)}<small>${ago(p.ts)}</small></td><td>${esc(pressName(p))}${p.email ? `<small>${esc(p.email)}</small>` : ''}${p.version ? `<small>версия ${esc(p.version)}</small>` : ''}</td><td>${pressWhat(p)}</td><td>${pressEnd(p)}</td><td>${isGo(p) ? p.ok ?? '—' : '—'}</td><td>${isGo(p) ? p.bad ?? '—' : '—'}</td></tr>`).join('') : noRow(6, 'За этот период нажатий нет.');
+  $('prNote').textContent = 'Сами нажатия записываются у тех, кто обновился до 1.32. Более ранние строки взяты из законченных прогонов: незапущенные и отменённые среди них не видны.' + (presses.length >= 1000 ? ' Показаны последние 1000 строк.' : '');
+}
+async function loadPress() {
+  const r = await sb.rpc('admin_presses', { p_days: +$('prDays').value }); const none = r.error && /PGRST202|42883/.test(r.error.code || '');
+  $('prOld').style.display = none ? '' : 'none'; if (r.error && !none) must(r); presses = none ? [] : r.data || [];
+  const who = new Map(presses.map((p) => [p.install_id, pressName(p)])); if (prWho && !who.has(prWho)) { const u = users.find((x) => x.id === prWho); who.set(prWho, u ? pressName(u) : prWho); }
+  $('prUser').innerHTML = '<option value="">все пользователи</option>' + [...who].sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
+  $('prUser').value = prWho; drawPress();
+}
+$('prDays').onchange = loadPress; $('prReload').onclick = loadPress; $('prUser').onchange = drawPress; $('prKind').onchange = drawPress;
 
 // ---------- статистика
 let st = null, statsNew = true;
@@ -828,7 +897,18 @@ function readLimits(map) {
   for (const [k, id] of Object.entries(map)) { const v = $(id).value.trim(); if (v !== '') out[k] = Math.max(0, Math.floor(Number(v))); }
   return Object.keys(out).length ? out : null;
 }
+const BANK = { install: 'установка', account: 'аккаунт', email: 'почта', forum: 'форум' };
+function drawBans() {
+  $('setAppr').disabled = !accessNew;
+  $('banBody').innerHTML = !accessNew ? noRow(6, 'База ещё не обновлена до 1.32: выполните update_1_32.sql.') : access.bans.length ? access.bans.map((b) => `<tr><td>${esc(b.src_name || 'запись удалена')}</td><td>${BANK[b.kind] || esc(b.kind)}${b.auto ? '<small>поймано при обходе</small>' : ''}</td><td class="${['install', 'account'].includes(b.kind) ? 'mono' : ''}">${esc(b.value)}</td><td>${esc(b.reason || '—')}</td><td>${fmtDT(b.at)}</td><td><button class="sm" data-ban="${b.id}">убрать признак</button></td></tr>`).join('') : noRow(6, 'Никто не отключён.');
+  $('banBody').querySelectorAll('[data-ban]').forEach((x) => x.onclick = async () => {
+    const b = access.bans.find((y) => String(y.id) === x.dataset.ban); if (!confirm(`Убрать признак «${BANK[b.kind]}: ${b.value}»? Те, кто попался только из-за него, снова смогут пользоваться Вороном.`)) return;
+    must(await sb.rpc('admin_ban_del', { p_ban: b.id })); logAct('Убран признак блокировки', b.kind + ': ' + b.value, { src: b.src }); toast('Убрано'); await loadAccess(); drawBans();
+  });
+}
+$('setAppr').onchange = async () => { await putSetting('approve_new', $('setAppr').checked); toast($('setAppr').checked ? 'Новые установки ждут вашего одобрения' : 'Новые установки работают сразу'); };
 async function loadSet() {
+  await loadAccess(); $('setAppr').checked = (await getSetting('approve_new', false)) === true; drawBans();
   $('setPlan').checked = (await getSetting('require_plan', false)) === true;
   limGrid('gLimGrid', 'g'); limFill('g', await loadGLimits());
   $('gLimInfo').textContent = gLimits.resetAllAt ? 'всем обнулено ' + new Date(gLimits.resetAllAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
